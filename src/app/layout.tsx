@@ -15,7 +15,7 @@ import { TRPCReactProvider } from "~/trpc/react";
 import { Toaster } from "~/components/ui/sonner";
 
 export const metadata: Metadata = {
-  title: "Team Gemini Innovators | Google Gemini Hackathon 2",
+  title: "Team | Google Gemini Hackathon 2",
   description:
     "Building multimodal AI agents with Google Gemini - Team Artem, Oleg & Mathe",
   icons: [{ rel: "icon", url: "/favicon.ico" }],
@@ -35,7 +35,7 @@ export default function RootLayout({
         <body>
           <header className="border-b">
             <div className="container mx-auto flex items-center justify-between px-4 py-3">
-              <h1 className="text-xl font-semibold">Team Gemini Innovators</h1>
+              <h1 className="text-xl font-semibold">Team</h1>
               <div className="flex items-center gap-4">
                 <SignedOut>
                   <SignInButton mode="modal" />

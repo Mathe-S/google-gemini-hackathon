@@ -297,7 +297,7 @@ export default function Home() {
         <div className="container mx-auto px-6 text-center lg:px-8">
           <div className="mb-6 text-3xl font-semibold">
             <span className="bg-gradient-to-r from-blue-400 to-blue-600 bg-clip-text text-transparent">
-              Team Gemini Innovators
+              Team
             </span>
           </div>
           <p className="text-lg text-white/60">
