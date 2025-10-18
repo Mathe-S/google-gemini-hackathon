@@ -35,6 +35,7 @@ interface Todo {
   order: number;
   createdAt: Date;
   updatedAt: Date | null;
+  tags: string[];
 }
 
 function extractTags(title: string): string[] {
@@ -106,7 +107,7 @@ function TodoCard({ todo, isDragging }: { todo: Todo; isDragging?: boolean }) {
             {todo.title}
           </p>
           <div className="mt-2 flex flex-wrap gap-1">
-            {extractTags(todo.title).map((tag) => (
+            {(todo.tags ?? []).map((tag) => (
               <span
                 key={tag}
                 className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
@@ -195,7 +196,7 @@ function DroppableColumn({
     .filter((todo) => todo.status === status)
     .filter((todo) => {
       if (!selectedTags.length) return true;
-      const tags = extractTags(todo.title).map((t) => t.toLowerCase());
+      const tags = (todo.tags ?? []).map((t) => t.toLowerCase());
       return selectedTags.every((t) => tags.includes(t.toLowerCase()));
     });
   const todoIds = columnTodos.map((todo) => todo.id);
@@ -248,6 +249,7 @@ export default function TodoBoard() {
   const [activeTodo, setActiveTodo] = useState<Todo | null>(null);
   const [overColumn, setOverColumn] = useState<string | null>(null);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [newTodoTags, setNewTodoTags] = useState("");
 
   const utils = api.useUtils();
   const { data: todos = [], isLoading } = api.todo.getAll.useQuery();
@@ -264,6 +266,11 @@ export default function TodoBoard() {
       const tempId = -Date.now();
 
       // Optimistically update
+      const parsedTags = (newTodoTags || "")
+        .split(",")
+        .map((t) => t.trim())
+        .filter((t) => t.length > 0);
+
       utils.todo.getAll.setData(undefined, (old = []) => [
         ...old,
         {
@@ -274,6 +281,7 @@ export default function TodoBoard() {
           order: old.length,
           createdAt: new Date(),
           updatedAt: null,
+          tags: parsedTags,
         } as Todo,
       ]);
 
@@ -283,6 +291,7 @@ export default function TodoBoard() {
       void utils.todo.getAll.invalidate();
       setNewTodoTitle("");
       setNewTodoAssignee("");
+      setNewTodoTags("");
       toast.success("Todo created successfully");
     },
     onError: (err, newTodo, context) => {
@@ -415,9 +424,14 @@ export default function TodoBoard() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (newTodoTitle.trim()) {
+      const parsedTags = (newTodoTags || "")
+        .split(",")
+        .map((t) => t.trim())
+        .filter((t) => t.length > 0);
       createTodo.mutate({
         title: newTodoTitle,
         assignee: newTodoAssignee.trim() || undefined,
+        tags: parsedTags,
       });
     }
   };
@@ -440,40 +454,36 @@ export default function TodoBoard() {
           </p>
         </div>
 
+        {/* Dynamic Tag Filter Menu */}
         <div className="mb-6 flex flex-wrap items-center gap-2">
-          {[
-            "MRF",
-            "Risk",
-            "Blocked",
-            "RTC",
-            "STT",
-            "Translate",
-            "Rephrase",
-            "Profiles",
-            "UX",
-            "Demo",
-          ].map((tag) => {
-            const active = selectedTags.includes(tag);
-            return (
-              <button
-                key={tag}
-                onClick={() =>
-                  setSelectedTags((prev) =>
-                    prev.includes(tag)
-                      ? prev.filter((t) => t !== tag)
-                      : [...prev, tag],
-                  )
-                }
-                className={`rounded-full border px-3 py-1 text-xs ${
-                  active
-                    ? "border-emerald-600 bg-emerald-50 text-emerald-700"
-                    : "border-gray-300 bg-white text-gray-700"
-                }`}
-              >
-                {tag}
-              </button>
-            );
-          })}
+          {Array.from(
+            new Set(
+              todos.flatMap((t) => (t.tags ?? []).map((tg) => tg.trim()).filter(Boolean)),
+            ),
+          )
+            .sort((a, b) => a.localeCompare(b))
+            .map((tag) => {
+              const active = selectedTags.includes(tag);
+              return (
+                <button
+                  key={tag}
+                  onClick={() =>
+                    setSelectedTags((prev) =>
+                      prev.includes(tag)
+                        ? prev.filter((t) => t !== tag)
+                        : [...prev, tag],
+                    )
+                  }
+                  className={`rounded-full border px-3 py-1 text-xs ${
+                    active
+                      ? "border-emerald-600 bg-emerald-50 text-emerald-700"
+                      : "border-gray-300 bg-white text-gray-700"
+                  }`}
+                >
+                  {tag}
+                </button>
+              );
+            })}
           {selectedTags.length > 0 && (
             <button
               onClick={() => setSelectedTags([])}
@@ -500,6 +510,13 @@ export default function TodoBoard() {
               onChange={(e) => setNewTodoAssignee(e.target.value)}
               placeholder="Assignee (optional)"
               className="sm:w-48"
+            />
+            <Input
+              type="text"
+              value={newTodoTags}
+              onChange={(e) => setNewTodoTags(e.target.value)}
+              placeholder="tags (comma-separated, e.g. MRF, RTC)"
+              className="sm:w-64"
             />
             <Button
               type="submit"

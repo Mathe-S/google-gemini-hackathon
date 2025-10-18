@@ -36,6 +36,7 @@ export const todos = createTable(
     status: d.varchar({ length: 50 }).notNull().default("todo"),
     assignee: d.varchar({ length: 256 }),
     order: d.integer().notNull().default(0),
+    tags: d.text().array().default(sql`ARRAY[]::text[]`).notNull(),
     createdAt: d
       .timestamp({ withTimezone: true })
       .default(sql`CURRENT_TIMESTAMP`)

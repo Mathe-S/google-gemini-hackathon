@@ -1,0 +1,1 @@
+ALTER TABLE "google-gemini-hackathon-2_todo" ADD COLUMN "tags" text[] DEFAULT ARRAY[]::text[] NOT NULL;

@@ -19,6 +19,7 @@ export const todoRouter = createTRPCRouter({
       z.object({
         title: z.string().min(1),
         assignee: z.string().optional(),
+        tags: z.array(z.string()).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -40,6 +41,7 @@ export const todoRouter = createTRPCRouter({
           assignee: input.assignee,
           status: "todo",
           order: maxOrder + 1,
+          tags: (input.tags ?? []).map((t) => t.trim()).filter((t) => t.length > 0),
         })
         .returning();
 
@@ -62,6 +64,21 @@ export const todoRouter = createTRPCRouter({
           status: input.status,
           order: input.order,
         })
+        .where(eq(todos.id, input.id));
+    }),
+
+  // Update tags
+  updateTags: publicProcedure
+    .input(
+      z.object({
+        id: z.number(),
+        tags: z.array(z.string()),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      await ctx.db
+        .update(todos)
+        .set({ tags: input.tags.map((t) => t.trim()).filter((t) => t.length > 0) })
         .where(eq(todos.id, input.id));
     }),
 
