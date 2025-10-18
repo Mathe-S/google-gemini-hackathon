@@ -37,6 +37,15 @@ interface Todo {
   updatedAt: Date | null;
 }
 
+function extractTags(title: string): string[] {
+  const tags = new Set<string>();
+  const bracket = title.match(/\[[^\]]+\]/g) ?? [];
+  bracket.forEach((b) => b.replace(/\[|\]/g, "").split(/[,\s]+/).forEach((t) => t && tags.add(t.trim())));
+  const hash = title.match(/#([A-Za-z0-9_-]+)/g) ?? [];
+  hash.forEach((h) => tags.add(h.replace(/^#/, "")));
+  return Array.from(tags);
+}
+
 // TodoCard Component
 function TodoCard({ todo, isDragging }: { todo: Todo; isDragging?: boolean }) {
   const utils = api.useUtils();
@@ -96,6 +105,24 @@ function TodoCard({ todo, isDragging }: { todo: Todo; isDragging?: boolean }) {
           >
             {todo.title}
           </p>
+          <div className="mt-2 flex flex-wrap gap-1">
+            {extractTags(todo.title).map((tag) => (
+              <span
+                key={tag}
+                className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                  tag.toLowerCase() === "mrf"
+                    ? "bg-red-100 text-red-700"
+                    : tag.toLowerCase() === "risk"
+                    ? "bg-orange-100 text-orange-700"
+                    : tag.toLowerCase() === "blocked"
+                    ? "bg-gray-200 text-gray-700"
+                    : "bg-emerald-100 text-emerald-700"
+                }`}
+              >
+                {tag}
+              </span>
+            ))}
+          </div>
           {todo.assignee && (
             <div className="mt-1 flex items-center gap-1">
               <svg
@@ -153,6 +180,7 @@ function DroppableColumn({
   todos,
   activeTodo,
   isOver,
+  selectedTags,
 }: {
   id: string;
   title: string;
@@ -160,9 +188,16 @@ function DroppableColumn({
   todos: Todo[];
   activeTodo: Todo | null;
   isOver: boolean;
+  selectedTags: string[];
 }) {
   const { setNodeRef } = useDroppable({ id });
-  const columnTodos = todos.filter((todo) => todo.status === status);
+  const columnTodos = todos
+    .filter((todo) => todo.status === status)
+    .filter((todo) => {
+      if (!selectedTags.length) return true;
+      const tags = extractTags(todo.title).map((t) => t.toLowerCase());
+      return selectedTags.every((t) => tags.includes(t.toLowerCase()));
+    });
   const todoIds = columnTodos.map((todo) => todo.id);
 
   const getColumnColor = () => {
@@ -212,6 +247,7 @@ export default function TodoBoard() {
   const [newTodoAssignee, setNewTodoAssignee] = useState("");
   const [activeTodo, setActiveTodo] = useState<Todo | null>(null);
   const [overColumn, setOverColumn] = useState<string | null>(null);
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
 
   const utils = api.useUtils();
   const { data: todos = [], isLoading } = api.todo.getAll.useQuery();
@@ -404,6 +440,50 @@ export default function TodoBoard() {
           </p>
         </div>
 
+        <div className="mb-6 flex flex-wrap items-center gap-2">
+          {[
+            "MRF",
+            "Risk",
+            "Blocked",
+            "RTC",
+            "STT",
+            "Translate",
+            "Rephrase",
+            "Profiles",
+            "UX",
+            "Demo",
+          ].map((tag) => {
+            const active = selectedTags.includes(tag);
+            return (
+              <button
+                key={tag}
+                onClick={() =>
+                  setSelectedTags((prev) =>
+                    prev.includes(tag)
+                      ? prev.filter((t) => t !== tag)
+                      : [...prev, tag],
+                  )
+                }
+                className={`rounded-full border px-3 py-1 text-xs ${
+                  active
+                    ? "border-emerald-600 bg-emerald-50 text-emerald-700"
+                    : "border-gray-300 bg-white text-gray-700"
+                }`}
+              >
+                {tag}
+              </button>
+            );
+          })}
+          {selectedTags.length > 0 && (
+            <button
+              onClick={() => setSelectedTags([])}
+              className="rounded-full border border-gray-300 bg-white px-3 py-1 text-xs text-gray-700"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+
         {/* Create Todo Form */}
         <form onSubmit={handleSubmit} className="mb-8">
           <div className="flex flex-col gap-3 sm:flex-row">
@@ -447,6 +527,7 @@ export default function TodoBoard() {
               todos={todos}
               activeTodo={activeTodo}
               isOver={overColumn === "todo"}
+              selectedTags={selectedTags}
             />
             <DroppableColumn
               id="inprogress"
@@ -455,6 +536,7 @@ export default function TodoBoard() {
               todos={todos}
               activeTodo={activeTodo}
               isOver={overColumn === "inprogress"}
+              selectedTags={selectedTags}
             />
             <DroppableColumn
               id="done"
@@ -463,6 +545,7 @@ export default function TodoBoard() {
               todos={todos}
               activeTodo={activeTodo}
               isOver={overColumn === "done"}
+              selectedTags={selectedTags}
             />
           </div>
           <DragOverlay>
