@@ -8,10 +8,11 @@ Multi-person video call where AI can:
 We need: 
 
 1. vision input that detects faces, checks for comprehension, sees who is speaking
-2. audio input of speech from each person, detects langauges (we could limit to language list of individual), possibly tone/sentiment analysis
+2. audio input of speech from each person, detects langauges (we could limit to language list of individual), possibly tone/sentiment analysis, also tracks content
 3. context layer which profiles each person's background, role, expertise, etc. that comes from nodes
 4. output layer which translates text (probably captions?), rephrases if confusion
-
+5. output layer based on content to then search for relevant agents from ai verse 
+6. recognition of number of fingers lifted up in order to track which of up to five options someone wants with 0 being a circle, then 1 to 5 being the number of fingers held up to actually start getting an agent
 
 
 Our demo: 
