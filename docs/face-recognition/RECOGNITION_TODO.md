@@ -10,12 +10,12 @@ Real-time incremental person recognition system using face detection library + G
 
 ### Install Required Packages
 
-- [ ] Install face recognition library (face-api.js recommended for browser)
-  - [ ] Add `face-api.js` to package.json
-  - [ ] Download and include face detection models
-- [ ] Install Google Gemini SDK (`@google/generative-ai`)
-- [ ] Install IndexedDB wrapper (e.g., `idb` or `dexie`)
-- [ ] Add canvas manipulation utilities if needed
+- [x] Install face recognition library (face-api.js recommended for browser)
+  - [x] Add `face-api.js` to package.json
+  - [x] Download and include face detection models
+- [x] Install Google Gemini SDK (`@google/generative-ai`)
+- [x] Install IndexedDB wrapper (e.g., `idb` or `dexie`)
+- [x] Add canvas manipulation utilities if needed
 
 ### Configure Environment
 
@@ -29,14 +29,14 @@ Real-time incremental person recognition system using face detection library + G
 
 ### Schema Design
 
-- [ ] Create IndexedDB database schema with stores:
-  - [ ] `people` store with fields:
+- [x] Create IndexedDB database schema with stores:
+  - [x] `people` store with fields:
     - `id` (unique identifier)
     - `name` (string)
     - `faceDescriptors` (array of face embeddings from 3-5 images)
     - `referenceImages` (array of base64 image data)
     - `dateAdded` (timestamp)
-  - [ ] `pendingUnknowns` store (temporary queue):
+  - [x] `pendingUnknowns` store (temporary queue):
     - `id` (unique identifier)
     - `faceDescriptor` (embedding)
     - `croppedImage` (base64)
@@ -45,16 +45,16 @@ Real-time incremental person recognition system using face detection library + G
 
 ### Database Operations
 
-- [ ] Create database initialization function
-- [ ] Implement `addPerson(name, descriptors, images)` function
-- [ ] Implement `getAllPeople()` function
-- [ ] Implement `updatePerson(id, updates)` function
-- [ ] Implement `deletePerson(id)` function
-- [ ] Implement `addPendingUnknown(descriptor, image)` function
-- [ ] Implement `getPendingUnknowns()` function
-- [ ] Implement `updatePendingUnknownCount(id)` function
-- [ ] Implement `removePendingUnknown(id)` function
-- [ ] Implement `clearAllData()` function
+- [x] Create database initialization function
+- [x] Implement `addPerson(name, descriptors, images)` function
+- [x] Implement `getAllPeople()` function
+- [x] Implement `updatePerson(id, updates)` function
+- [x] Implement `deletePerson(id)` function
+- [x] Implement `addPendingUnknown(descriptor, image)` function
+- [x] Implement `getPendingUnknowns()` function
+- [x] Implement `updatePendingUnknownCount(id)` function
+- [x] Implement `removePendingUnknown(id)` function
+- [x] Implement `clearAllData()` function
 
 ---
 
@@ -62,30 +62,30 @@ Real-time incremental person recognition system using face detection library + G
 
 ### Load Face Detection Models
 
-- [ ] Create model loading function (loads on component mount)
-- [ ] Load face detection model (SSD MobileNet or Tiny Face Detector)
-- [ ] Load face landmark model
-- [ ] Load face recognition model (for generating 128D descriptors)
-- [ ] Add loading state/spinner while models load
+- [x] Create model loading function (loads on component mount)
+- [x] Load face detection model (SSD MobileNet or Tiny Face Detector)
+- [x] Load face landmark model
+- [x] Load face recognition model (for generating 128D descriptors)
+- [x] Add loading state/spinner while models load
 
 ### Face Detection Pipeline
 
-- [ ] Create canvas element for frame capture (hidden)
-- [ ] Implement function to capture video frame to canvas every 500ms
-- [ ] Implement `detectFacesInFrame(canvas)` function
-  - [ ] Returns array of detected faces with:
+- [x] Create canvas element for frame capture (hidden)
+- [x] Implement function to capture video frame to canvas every 500ms
+- [x] Implement `detectFacesInFrame(canvas)` function
+  - [x] Returns array of detected faces with:
     - Bounding box coordinates
     - Face descriptor (128D vector)
     - Detection confidence
 
 ### Face Recognition & Matching
 
-- [ ] Implement `findBestMatch(descriptor, knownPeople, threshold)` function
-  - [ ] Calculate Euclidean distance between descriptors
-  - [ ] Return best match if distance < threshold
-  - [ ] Return null if no match found
-- [ ] Create function to compare against all stored people
-- [ ] Handle multiple faces in single frame
+- [x] Implement `findBestMatch(descriptor, knownPeople, threshold)` function
+  - [x] Calculate Euclidean distance between descriptors
+  - [x] Return best match if distance < threshold
+  - [x] Return null if no match found
+- [x] Create function to compare against all stored people
+- [x] Handle multiple faces in single frame
 
 ---
 
@@ -93,34 +93,34 @@ Real-time incremental person recognition system using face detection library + G
 
 ### Update Existing Camera Component
 
-- [ ] Keep existing camera start/stop functionality
-- [ ] Add face detection library initialization
-- [ ] Add state for detected faces: `detectedFaces: Array<{id, name?, bbox, isKnown}>`
-- [ ] Add state for settings: `{ confidenceThreshold: 0.6, detectionInterval: 500 }`
+- [x] Keep existing camera start/stop functionality
+- [x] Add face detection library initialization
+- [x] Add state for detected faces: `detectedFaces: Array<{id, name?, bbox, isKnown}>`
+- [x] Add state for settings: `{ confidenceThreshold: 0.6, detectionInterval: 500 }`
 
 ### Frame Analysis Loop
 
-- [ ] Create interval that runs every 500ms
-- [ ] In each interval:
-  - [ ] Capture current video frame to canvas
-  - [ ] Run face detection
-  - [ ] For each detected face:
-    - [ ] Generate face descriptor
-    - [ ] Check against known people with threshold
-    - [ ] If match found: update detectedFaces with name
-    - [ ] If no match: check if already in pending queue
-    - [ ] If new unknown: add to pending queue
-- [ ] Clear interval when camera stops or component unmounts
+- [x] Create interval that runs every 500ms
+- [x] In each interval:
+  - [x] Capture current video frame to canvas
+  - [x] Run face detection
+  - [x] For each detected face:
+    - [x] Generate face descriptor
+    - [x] Check against known people with threshold
+    - [x] If match found: update detectedFaces with name
+    - [x] If no match: check if already in pending queue
+    - [x] If new unknown: add to pending queue
+- [x] Clear interval when camera stops or component unmounts
 
 ### Video Overlay - Floating Labels
 
-- [ ] Create overlay canvas/div positioned over video
-- [ ] For each known person in `detectedFaces`:
-  - [ ] Draw floating label near face with name
-  - [ ] Style: small, semi-transparent background, readable font
-  - [ ] Position slightly above face bounding box
-- [ ] Update labels in real-time as faces move
-- [ ] Handle multiple people with different labels
+- [x] Create overlay canvas/div positioned over video
+- [x] For each known person in `detectedFaces`:
+  - [x] Draw floating label near face with name
+  - [x] Style: small, semi-transparent background, readable font
+  - [x] Position slightly above face bounding box
+- [x] Update labels in real-time as faces move
+- [x] Handle multiple people with different labels
 
 ---
 

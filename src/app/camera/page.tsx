@@ -3,12 +3,89 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
+import { loadFaceDetectionModels, drawFaceBoxes } from "~/lib/face-detection";
+import {
+  recognizeAndProcessFaces,
+  formatRecognitionResult,
+  getRecognitionStats,
+  type RecognitionResult,
+} from "~/lib/face-recognition-manager";
+import { initDatabase, getDatabaseStats } from "~/lib/face-database";
 
 export default function CameraPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const animationFrameRef = useRef<number | undefined>(undefined);
+  const detectionIntervalRef = useRef<NodeJS.Timeout | undefined>(undefined);
+
   const [isCameraActive, setIsCameraActive] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
+
+  // Face detection state
+  const [isModelsLoading, setIsModelsLoading] = useState(false);
+  const [modelsLoaded, setModelsLoaded] = useState(false);
+  const [recognitionResults, setRecognitionResults] = useState<
+    RecognitionResult[]
+  >([]);
+  const [isDetecting, setIsDetecting] = useState(false);
+  const [dbStats, setDbStats] = useState({
+    peopleCount: 0,
+    pendingUnknownsCount: 0,
+  });
+
+  // Detection settings
+  const [detectionInterval] = useState(500); // ms between detections
+  const [showOverlay, setShowOverlay] = useState(true);
+
+  // Initialize database and load models on mount
+  useEffect(() => {
+    async function initializeSystem() {
+      try {
+        // Initialize IndexedDB
+        await initDatabase();
+        console.log("[Camera] Database initialized");
+
+        // Load face detection models
+        setIsModelsLoading(true);
+        await loadFaceDetectionModels();
+        setModelsLoaded(true);
+        console.log("[Camera] Models loaded successfully");
+
+        // Get initial database stats
+        const stats = await getDatabaseStats();
+        setDbStats(stats);
+      } catch (err) {
+        console.error("[Camera] Error initializing:", err);
+        setError(
+          "Failed to initialize face detection system. See console for details.",
+        );
+      } finally {
+        setIsModelsLoading(false);
+      }
+    }
+
+    void initializeSystem();
+  }, []);
+
+  // Update canvas size to match video
+  useEffect(() => {
+    if (videoRef.current && canvasRef.current) {
+      const updateCanvasSize = () => {
+        const video = videoRef.current;
+        const canvas = canvasRef.current;
+        if (video && canvas) {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+        }
+      };
+
+      const video = videoRef.current;
+      video.addEventListener("loadedmetadata", updateCanvasSize);
+      return () =>
+        video.removeEventListener("loadedmetadata", updateCanvasSize);
+    }
+  }, []);
 
   const startCamera = async () => {
     try {
@@ -26,6 +103,11 @@ export default function CameraPage() {
         videoRef.current.srcObject = mediaStream;
         setStream(mediaStream);
         setIsCameraActive(true);
+
+        // Start face detection if models are loaded
+        if (modelsLoaded) {
+          startFaceDetection();
+        }
       }
     } catch (err) {
       console.error("Error accessing camera:", err);
@@ -48,34 +130,131 @@ export default function CameraPage() {
         videoRef.current.srcObject = null;
       }
     }
+
+    // Stop face detection
+    stopFaceDetection();
   };
 
+  const startFaceDetection = () => {
+    if (!modelsLoaded || !videoRef.current) {
+      console.warn(
+        "[Camera] Cannot start detection: models not loaded or video not ready",
+      );
+      return;
+    }
+
+    setIsDetecting(true);
+    console.log("[Camera] Starting face detection");
+
+    // Run face detection at intervals
+    detectionIntervalRef.current = setInterval(() => {
+      void detectAndRecognizeFaces();
+    }, detectionInterval);
+  };
+
+  const stopFaceDetection = () => {
+    setIsDetecting(false);
+    if (detectionIntervalRef.current) {
+      clearInterval(detectionIntervalRef.current);
+    }
+    if (animationFrameRef.current) {
+      cancelAnimationFrame(animationFrameRef.current);
+    }
+    setRecognitionResults([]);
+
+    // Clear canvas
+    if (canvasRef.current) {
+      const ctx = canvasRef.current.getContext("2d");
+      if (ctx) {
+        ctx.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
+      }
+    }
+  };
+
+  const detectAndRecognizeFaces = async () => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+
+    if (!video || !canvas || video.readyState !== 4) {
+      return;
+    }
+
+    try {
+      // Recognize faces in the video frame
+      const results = await recognizeAndProcessFaces(video, {
+        detectionMinConfidence: 0.5,
+        matchThreshold: 0.6,
+        maxFaces: 10,
+      });
+
+      setRecognitionResults(results);
+
+      // Update database stats periodically
+      if (Math.random() < 0.1) {
+        // 10% of the time
+        const stats = await getDatabaseStats();
+        setDbStats(stats);
+      }
+
+      // Draw overlay on canvas
+      if (showOverlay) {
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+          const labels = results.map((r) => formatRecognitionResult(r));
+          drawFaceBoxes(
+            canvas,
+            results.map((r) => r.face),
+            labels,
+          );
+        }
+      }
+    } catch (err) {
+      console.error("[Camera] Error during face detection:", err);
+    }
+  };
+
+  // Start camera when component mounts and models are loaded
   useEffect(() => {
-    // Start camera when component mounts
-    void startCamera();
+    if (modelsLoaded && !isCameraActive && !isModelsLoading) {
+      void startCamera();
+    }
 
     // Cleanup function to stop camera when component unmounts
     return () => {
       if (stream) {
         stream.getTracks().forEach((track) => track.stop());
       }
+      stopFaceDetection();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [modelsLoaded]);
+
+  const stats = getRecognitionStats(recognitionResults);
 
   return (
     <div className="container mx-auto p-8">
       <div className="flex flex-col items-center gap-6">
-        <h1 className="text-4xl font-bold">Camera</h1>
+        <h1 className="text-4xl font-bold">Face Recognition Camera</h1>
 
         <Card className="w-full max-w-4xl p-6">
           <div className="flex flex-col gap-4">
+            {/* Loading indicator */}
+            {isModelsLoading && (
+              <div className="rounded-lg bg-blue-100 p-4 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
+                Loading face detection models...
+              </div>
+            )}
+
+            {/* Error display */}
             {error && (
               <div className="rounded-lg bg-red-100 p-4 text-red-800 dark:bg-red-900 dark:text-red-200">
                 {error}
               </div>
             )}
 
+            {/* Camera and overlay container */}
             <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-gray-900">
               <video
                 ref={videoRef}
@@ -84,32 +263,90 @@ export default function CameraPage() {
                 muted
                 className="h-full w-full object-cover"
               />
+              {showOverlay && (
+                <canvas
+                  ref={canvasRef}
+                  className="absolute top-0 left-0 h-full w-full"
+                />
+              )}
               {!isCameraActive && !error && (
                 <div className="absolute inset-0 flex items-center justify-center text-white">
-                  <p>Loading camera...</p>
+                  <p>
+                    {isModelsLoading
+                      ? "Loading models..."
+                      : "Loading camera..."}
+                  </p>
                 </div>
               )}
             </div>
 
+            {/* Controls */}
             <div className="flex gap-4">
               {!isCameraActive ? (
-                <Button onClick={startCamera} className="flex-1">
+                <Button
+                  onClick={startCamera}
+                  className="flex-1"
+                  disabled={!modelsLoaded}
+                >
                   Start Camera
                 </Button>
               ) : (
-                <Button
-                  onClick={stopCamera}
-                  variant="destructive"
-                  className="flex-1"
-                >
-                  Stop Camera
-                </Button>
+                <>
+                  <Button
+                    onClick={stopCamera}
+                    variant="destructive"
+                    className="flex-1"
+                  >
+                    Stop Camera
+                  </Button>
+                  <Button
+                    onClick={() => setShowOverlay(!showOverlay)}
+                    variant="outline"
+                    className="flex-1"
+                  >
+                    {showOverlay ? "Hide Overlay" : "Show Overlay"}
+                  </Button>
+                </>
               )}
             </div>
 
-            {isCameraActive && (
-              <div className="text-center text-sm text-gray-600 dark:text-gray-400">
-                <p>Camera is active</p>
+            {/* Status and statistics */}
+            {isCameraActive && modelsLoaded && (
+              <div className="space-y-2 rounded-lg bg-gray-100 p-4 text-sm dark:bg-gray-800">
+                <div className="flex items-center justify-between">
+                  <span className="font-medium">Detection Status:</span>
+                  <span
+                    className={isDetecting ? "text-green-600" : "text-gray-600"}
+                  >
+                    {isDetecting ? "● Active" : "○ Inactive"}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <span className="font-medium">Faces Detected:</span>
+                  <span>{stats.totalFaces}</span>
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <span className="font-medium">Known Faces:</span>
+                  <span className="text-green-600">{stats.knownFaces}</span>
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <span className="font-medium">Unknown Faces:</span>
+                  <span className="text-red-600">{stats.unknownFaces}</span>
+                </div>
+
+                <div className="mt-3 border-t pt-2 dark:border-gray-700">
+                  <div className="flex items-center justify-between">
+                    <span className="font-medium">People in Database:</span>
+                    <span>{dbStats.peopleCount}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="font-medium">Pending Unknowns:</span>
+                    <span>{dbStats.pendingUnknownsCount}</span>
+                  </div>
+                </div>
               </div>
             )}
           </div>
@@ -117,9 +354,16 @@ export default function CameraPage() {
 
         <div className="max-w-2xl text-center text-sm text-gray-600 dark:text-gray-400">
           <p>
-            This page uses your device&apos;s camera. You may need to grant
-            permission in your browser to access the camera.
+            This page uses real-time face recognition. The system will detect
+            faces, recognize known people, and track unknown faces for later
+            identification.
           </p>
+          {!modelsLoaded && !isModelsLoading && (
+            <p className="mt-2 text-red-600">
+              Note: Make sure to run the download-models.sh script to download
+              required model files.
+            </p>
+          )}
         </div>
       </div>
     </div>
