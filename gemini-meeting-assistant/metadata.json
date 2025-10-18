@@ -1,0 +1,7 @@
+{
+  "name": "Gemini Meeting Assistant",
+  "description": "An intelligent meeting assistant that provides live transcription, real-time insights like sentiment and emotion analysis, and generates participant notes with suggested follow-up questions.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}
