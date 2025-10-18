@@ -29,6 +29,13 @@
       "when": 1760821566299,
       "tag": "0003_simple_red_wolf",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1760827097331,
+      "tag": "0004_sharp_fat_cobra",
+      "breakpoints": true
     }
   ]
 }
