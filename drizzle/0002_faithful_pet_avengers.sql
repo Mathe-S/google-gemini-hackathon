@@ -1,0 +1,1 @@
+ALTER TABLE "google-gemini-hackathon-2_todo" ADD COLUMN "assignee" varchar(256);

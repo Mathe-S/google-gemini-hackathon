@@ -4,10 +4,12 @@ import { type Metadata } from "next";
 import { Geist } from "next/font/google";
 
 import { TRPCReactProvider } from "~/trpc/react";
+import { Toaster } from "~/components/ui/sonner";
 
 export const metadata: Metadata = {
   title: "Team Gemini Innovators | Google Gemini Hackathon 2",
-  description: "Building multimodal AI agents with Google Gemini - Team Artem, Oleg & Mathe",
+  description:
+    "Building multimodal AI agents with Google Gemini - Team Artem, Oleg & Mathe",
   icons: [{ rel: "icon", url: "/favicon.ico" }],
 };
 
@@ -23,6 +25,7 @@ export default function RootLayout({
     <html lang="en" className={`${geist.variable}`}>
       <body>
         <TRPCReactProvider>{children}</TRPCReactProvider>
+        <Toaster position="top-right" />
       </body>
     </html>
   );

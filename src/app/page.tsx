@@ -1,35 +1,45 @@
 export default function Home() {
   return (
-    <main className="min-h-screen bg-gradient-to-br from-emerald-950 via-slate-900 to-amber-950">
+    <main className="min-h-screen bg-black">
       {/* Hero Section */}
-      <section className="relative overflow-hidden">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_50%,rgba(16,185,129,0.1),transparent_50%),radial-gradient(circle_at_70%_50%,rgba(251,191,36,0.1),transparent_50%)]" />
+      <section className="relative overflow-hidden bg-black">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(0,113,227,0.15),transparent_50%)]" />
 
-        <div className="relative container mx-auto px-4 py-20 sm:py-32">
+        <div className="relative container mx-auto px-6 py-24 sm:py-40 lg:px-8">
           <div className="text-center">
-            <div className="mb-6 inline-block rounded-full border border-amber-500/30 bg-amber-500/10 px-6 py-2 text-sm font-medium text-amber-300">
+            <div className="mb-8 inline-block rounded-full bg-white/5 px-6 py-2.5 text-sm font-medium text-white/60 ring-1 ring-white/10 backdrop-blur-xl">
               Google Gemini Hackathon 2025
             </div>
 
-            <h1 className="mb-6 bg-gradient-to-r from-emerald-400 via-amber-300 to-emerald-400 bg-clip-text text-5xl font-extrabold tracking-tight text-transparent sm:text-7xl">
+            <h1 className="mb-6 text-6xl leading-none font-semibold tracking-tight text-white sm:text-8xl lg:text-9xl">
               Building the Future
               <br />
-              <span className="text-amber-300">with Multimodal AI</span>
+              <span className="bg-gradient-to-r from-blue-400 via-blue-500 to-blue-600 bg-clip-text text-transparent">
+                with Multimodal AI
+              </span>
             </h1>
 
-            <p className="mx-auto mb-12 max-w-2xl text-xl text-slate-300 sm:text-2xl">
+            <p className="mx-auto mb-16 max-w-3xl text-xl leading-relaxed text-white/70 sm:text-2xl lg:text-3xl">
               Team of three passionate developers creating innovative multimodal
               agents powered by Google Gemini
             </p>
 
-            <div className="flex flex-wrap items-center justify-center gap-4">
-              <div className="rounded-lg border border-emerald-500/50 bg-emerald-500/10 px-6 py-3 text-emerald-300">
-                <div className="text-sm font-medium">Event Date</div>
-                <div className="text-lg font-bold">Oct 18-19, 2025</div>
+            <div className="flex flex-wrap items-center justify-center gap-6">
+              <div className="rounded-2xl bg-white/5 px-8 py-5 ring-1 ring-white/10 backdrop-blur-xl">
+                <div className="text-sm font-medium text-white/60">
+                  Event Date
+                </div>
+                <div className="text-2xl font-semibold text-white">
+                  Oct 18-19, 2025
+                </div>
               </div>
-              <div className="rounded-lg border border-amber-500/50 bg-amber-500/10 px-6 py-3 text-amber-300">
-                <div className="text-sm font-medium">Submission Due</div>
-                <div className="text-lg font-bold">Oct 19, 12:00 PM</div>
+              <div className="rounded-2xl bg-blue-600/10 px-8 py-5 ring-1 ring-blue-500/20 backdrop-blur-xl">
+                <div className="text-sm font-medium text-blue-400/80">
+                  Submission Due
+                </div>
+                <div className="text-2xl font-semibold text-blue-400">
+                  Oct 19, 12:00 PM
+                </div>
               </div>
             </div>
           </div>
@@ -37,13 +47,13 @@ export default function Home() {
       </section>
 
       {/* Team Section */}
-      <section className="relative py-20">
-        <div className="container mx-auto px-4">
-          <h2 className="mb-12 text-center text-4xl font-bold text-amber-300">
+      <section className="relative bg-zinc-950 py-28">
+        <div className="container mx-auto px-6 lg:px-8">
+          <h2 className="mb-20 text-center text-5xl font-semibold tracking-tight text-white sm:text-6xl">
             Meet the Team
           </h2>
 
-          <div className="mx-auto grid max-w-5xl grid-cols-1 gap-8 sm:grid-cols-3">
+          <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 sm:grid-cols-3">
             {[
               { name: "Artem", role: "Developer" },
               { name: "Oleg", role: "Developer" },
@@ -51,18 +61,16 @@ export default function Home() {
             ].map((member) => (
               <div
                 key={member.name}
-                className="group relative overflow-hidden rounded-xl border border-emerald-500/30 bg-gradient-to-br from-emerald-900/40 to-slate-900/40 p-8 backdrop-blur-sm transition-all hover:border-amber-500/50 hover:shadow-2xl hover:shadow-amber-500/20"
+                className="group relative overflow-hidden rounded-3xl bg-white/5 p-10 ring-1 ring-white/10 backdrop-blur-xl transition-all duration-500 hover:bg-white/10 hover:ring-white/20"
               >
-                <div className="absolute -top-8 -right-8 h-32 w-32 rounded-full bg-gradient-to-br from-emerald-500/20 to-amber-500/20 blur-2xl transition-all group-hover:scale-150" />
-
                 <div className="relative">
-                  <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-amber-500 text-3xl font-bold text-slate-900">
+                  <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-blue-600 text-4xl font-semibold text-white shadow-2xl shadow-blue-500/50">
                     {member.name[0]}
                   </div>
-                  <h3 className="mb-2 text-2xl font-bold text-white">
+                  <h3 className="mb-2 text-3xl font-semibold text-white">
                     {member.name}
                   </h3>
-                  <p className="text-emerald-300">{member.role}</p>
+                  <p className="text-lg text-white/60">{member.role}</p>
                 </div>
               </div>
             ))}
@@ -71,46 +79,49 @@ export default function Home() {
       </section>
 
       {/* Challenge Section */}
-      <section className="relative py-20">
-        <div className="container mx-auto px-4">
-          <div className="mx-auto max-w-4xl">
-            <h2 className="mb-12 text-center text-4xl font-bold text-amber-300">
+      <section className="relative bg-black py-28">
+        <div className="container mx-auto px-6 lg:px-8">
+          <div className="mx-auto max-w-5xl">
+            <h2 className="mb-20 text-center text-5xl font-semibold tracking-tight text-white sm:text-6xl">
               The Challenge
             </h2>
 
-            <div className="space-y-6">
-              <div className="rounded-xl border border-emerald-500/30 bg-gradient-to-br from-emerald-900/30 to-slate-900/30 p-8 backdrop-blur-sm">
-                <h3 className="mb-4 flex items-center gap-3 text-2xl font-bold text-emerald-300">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500/20">
+            <div className="space-y-8">
+              <div className="rounded-3xl bg-white/5 p-12 ring-1 ring-white/10 backdrop-blur-xl">
+                <h3 className="mb-6 flex items-center gap-4 text-3xl font-semibold text-white">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-600/20 text-xl">
                     🎯
                   </span>
                   Multimodal Agents
                 </h3>
-                <p className="text-lg leading-relaxed text-slate-300">
+                <p className="text-xl leading-relaxed text-white/70">
                   Develop innovative solutions using{" "}
-                  <strong className="text-amber-300">Google Gemini</strong> as
-                  the foundation. Create new tools, apps, or services that layer
-                  additional functionality, integrations, or experiences on top
-                  of one of the most advanced multimodal AI systems available.
+                  <strong className="font-semibold text-blue-400">
+                    Google Gemini
+                  </strong>{" "}
+                  as the foundation. Create new tools, apps, or services that
+                  layer additional functionality, integrations, or experiences
+                  on top of one of the most advanced multimodal AI systems
+                  available.
                 </p>
               </div>
 
-              <div className="grid gap-6 sm:grid-cols-2">
-                <div className="rounded-xl border border-amber-500/30 bg-gradient-to-br from-amber-900/30 to-slate-900/30 p-6 backdrop-blur-sm">
-                  <h4 className="mb-3 text-xl font-bold text-amber-300">
+              <div className="grid gap-8 sm:grid-cols-2">
+                <div className="rounded-3xl bg-white/5 p-8 ring-1 ring-white/10 backdrop-blur-xl">
+                  <h4 className="mb-4 text-2xl font-semibold text-white">
                     Open Source
                   </h4>
-                  <p className="text-slate-300">
+                  <p className="text-lg leading-relaxed text-white/60">
                     Everything must be fully open source under an approved
                     license
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-amber-500/30 bg-gradient-to-br from-amber-900/30 to-slate-900/30 p-6 backdrop-blur-sm">
-                  <h4 className="mb-3 text-xl font-bold text-amber-300">
+                <div className="rounded-3xl bg-white/5 p-8 ring-1 ring-white/10 backdrop-blur-xl">
+                  <h4 className="mb-4 text-2xl font-semibold text-white">
                     New Work Only
                   </h4>
-                  <p className="text-slate-300">
+                  <p className="text-lg leading-relaxed text-white/60">
                     All projects must be started from scratch during the
                     hackathon
                   </p>
@@ -122,19 +133,19 @@ export default function Home() {
       </section>
 
       {/* Schedule Section */}
-      <section className="relative py-20">
-        <div className="container mx-auto px-4">
-          <h2 className="mb-12 text-center text-4xl font-bold text-amber-300">
+      <section className="relative bg-zinc-950 py-28">
+        <div className="container mx-auto px-6 lg:px-8">
+          <h2 className="mb-20 text-center text-5xl font-semibold tracking-tight text-white sm:text-6xl">
             Event Schedule
           </h2>
 
-          <div className="mx-auto max-w-4xl space-y-8">
+          <div className="mx-auto max-w-5xl space-y-8">
             {/* Saturday */}
-            <div className="rounded-xl border border-emerald-500/30 bg-gradient-to-br from-emerald-900/30 to-slate-900/30 p-8 backdrop-blur-sm">
-              <h3 className="mb-6 text-2xl font-bold text-emerald-300">
+            <div className="rounded-3xl bg-white/5 p-10 ring-1 ring-white/10 backdrop-blur-xl">
+              <h3 className="mb-8 text-3xl font-semibold text-white">
                 Saturday, October 18
               </h3>
-              <div className="space-y-4">
+              <div className="space-y-5">
                 {[
                   { time: "9:00 AM", event: "Doors open for hackers" },
                   { time: "11:00 AM", event: "Welcome Kick-Off" },
@@ -147,23 +158,23 @@ export default function Home() {
                 ].map((item) => (
                   <div
                     key={item.time}
-                    className="flex items-center gap-4 border-l-4 border-emerald-500/50 pl-4"
+                    className="flex items-center gap-6 border-l-2 border-white/20 pl-6"
                   >
-                    <span className="font-mono text-sm font-bold text-amber-300">
+                    <span className="min-w-[100px] font-mono text-sm font-medium text-white/60">
                       {item.time}
                     </span>
-                    <span className="text-slate-300">{item.event}</span>
+                    <span className="text-lg text-white/80">{item.event}</span>
                   </div>
                 ))}
               </div>
             </div>
 
             {/* Sunday */}
-            <div className="rounded-xl border border-amber-500/30 bg-gradient-to-br from-amber-900/30 to-slate-900/30 p-8 backdrop-blur-sm">
-              <h3 className="mb-6 text-2xl font-bold text-amber-300">
+            <div className="rounded-3xl bg-white/5 p-10 ring-1 ring-white/10 backdrop-blur-xl">
+              <h3 className="mb-8 text-3xl font-semibold text-white">
                 Sunday, October 19
               </h3>
-              <div className="space-y-4">
+              <div className="space-y-5">
                 {[
                   { time: "9:00 AM", event: "Doors open & breakfast provided" },
                   {
@@ -183,20 +194,18 @@ export default function Home() {
                 ].map((item) => (
                   <div
                     key={item.time}
-                    className={`flex items-center gap-4 border-l-4 pl-4 ${
-                      item.highlight
-                        ? "border-amber-500"
-                        : "border-amber-500/50"
+                    className={`flex items-center gap-6 border-l-2 pl-6 ${
+                      item.highlight ? "border-blue-500" : "border-white/20"
                     }`}
                   >
-                    <span className="font-mono text-sm font-bold text-emerald-300">
+                    <span className="min-w-[100px] font-mono text-sm font-medium text-white/60">
                       {item.time}
                     </span>
                     <span
                       className={
                         item.highlight
-                          ? "font-semibold text-amber-300"
-                          : "text-slate-300"
+                          ? "text-lg font-medium text-blue-400"
+                          : "text-lg text-white/80"
                       }
                     >
                       {item.event}
@@ -210,53 +219,59 @@ export default function Home() {
       </section>
 
       {/* Prizes Section */}
-      <section className="relative py-20">
-        <div className="container mx-auto px-4">
-          <h2 className="mb-12 text-center text-4xl font-bold text-amber-300">
+      <section className="relative bg-black py-28">
+        <div className="container mx-auto px-6 lg:px-8">
+          <h2 className="mb-20 text-center text-5xl font-semibold tracking-tight text-white sm:text-6xl">
             Prizes
           </h2>
 
-          <div className="mx-auto grid max-w-6xl gap-8 sm:grid-cols-3">
+          <div className="mx-auto grid max-w-7xl gap-8 sm:grid-cols-3">
             {[
               {
                 place: "1st Place",
                 cash: "$3,000",
                 credits: "$25,000 Gemini Credits",
                 bonus: "$750 Fetch Compute",
-                gradient: "from-amber-500 to-yellow-500",
+                gradient: "from-yellow-400 to-yellow-500",
+                ringColor: "ring-yellow-500/20",
+                bgColor: "bg-yellow-500/5",
               },
               {
                 place: "2nd Place",
                 cash: "$2,000",
                 credits: "$15,000 Gemini Credits",
                 bonus: "$500 Fetch Compute",
-                gradient: "from-slate-400 to-slate-300",
+                gradient: "from-zinc-300 to-zinc-400",
+                ringColor: "ring-zinc-400/20",
+                bgColor: "bg-zinc-400/5",
               },
               {
                 place: "3rd Place",
                 cash: "$1,000",
                 credits: "$10,000 Gemini Credits",
                 bonus: "$250 Fetch Compute",
-                gradient: "from-amber-700 to-amber-600",
+                gradient: "from-orange-600 to-orange-700",
+                ringColor: "ring-orange-600/20",
+                bgColor: "bg-orange-600/5",
               },
             ].map((prize) => (
               <div
                 key={prize.place}
-                className="group relative overflow-hidden rounded-xl border border-emerald-500/30 bg-gradient-to-br from-emerald-900/40 to-slate-900/40 p-8 backdrop-blur-sm transition-all hover:border-amber-500/50 hover:shadow-2xl hover:shadow-amber-500/20"
+                className={`group relative overflow-hidden rounded-3xl ${prize.bgColor} p-10 ring-1 backdrop-blur-xl ${prize.ringColor} transition-all duration-500 hover:scale-105`}
               >
                 <div
-                  className={`mb-4 inline-block rounded-lg bg-gradient-to-r ${prize.gradient} px-4 py-2 text-sm font-bold text-slate-900`}
+                  className={`mb-6 inline-block rounded-full bg-gradient-to-r ${prize.gradient} px-6 py-2.5 text-sm font-semibold text-black shadow-lg`}
                 >
                   {prize.place}
                 </div>
 
-                <div className="space-y-3">
-                  <div className="text-3xl font-bold text-white">
+                <div className="space-y-4">
+                  <div className="text-5xl font-semibold text-white">
                     {prize.cash}
                   </div>
-                  <div className="text-emerald-300">{prize.credits}</div>
-                  <div className="text-amber-300">{prize.bonus}</div>
-                  <div className="mt-4 border-t border-emerald-500/30 pt-4 text-sm text-slate-400">
+                  <div className="text-lg text-white/70">{prize.credits}</div>
+                  <div className="text-lg text-white/70">{prize.bonus}</div>
+                  <div className="mt-6 border-t border-white/10 pt-6 text-sm text-white/50">
                     + 30s presentation on TEDAI Stage
                   </div>
                 </div>
@@ -264,12 +279,12 @@ export default function Home() {
             ))}
           </div>
 
-          <div className="mt-8 text-center">
-            <div className="inline-block rounded-xl border border-amber-500/50 bg-gradient-to-r from-amber-500/20 to-emerald-500/20 px-8 py-4">
-              <p className="text-lg font-bold text-amber-300">
+          <div className="mt-12 text-center">
+            <div className="inline-block rounded-3xl bg-blue-600/10 px-10 py-6 ring-1 ring-blue-500/20">
+              <p className="mb-2 text-2xl font-semibold text-blue-400">
                 🚁 Special Prize: Best Use of Fetch AI
               </p>
-              <p className="text-slate-300">
+              <p className="text-lg text-white/70">
                 San Francisco Helicopter Experience
               </p>
             </div>
@@ -278,17 +293,17 @@ export default function Home() {
       </section>
 
       {/* Footer */}
-      <footer className="relative border-t border-emerald-500/30 py-12">
-        <div className="container mx-auto px-4 text-center">
-          <div className="mb-4 text-2xl font-bold">
-            <span className="bg-gradient-to-r from-emerald-400 to-amber-400 bg-clip-text text-transparent">
+      <footer className="relative border-t border-white/10 bg-zinc-950 py-16">
+        <div className="container mx-auto px-6 text-center lg:px-8">
+          <div className="mb-6 text-3xl font-semibold">
+            <span className="bg-gradient-to-r from-blue-400 to-blue-600 bg-clip-text text-transparent">
               Team Gemini Innovators
             </span>
           </div>
-          <p className="text-slate-400">
+          <p className="text-lg text-white/60">
             Google Gemini Hackathon 2 • October 18-19, 2025
           </p>
-          <p className="mt-2 text-sm text-slate-500">
+          <p className="mt-3 text-sm text-white/40">
             Building with passion, creating with purpose
           </p>
         </div>
