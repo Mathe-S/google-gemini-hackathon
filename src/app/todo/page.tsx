@@ -38,15 +38,6 @@ interface Todo {
   tags: string[];
 }
 
-function extractTags(title: string): string[] {
-  const tags = new Set<string>();
-  const bracket = title.match(/\[[^\]]+\]/g) ?? [];
-  bracket.forEach((b) => b.replace(/\[|\]/g, "").split(/[,\s]+/).forEach((t) => t && tags.add(t.trim())));
-  const hash = title.match(/#([A-Za-z0-9_-]+)/g) ?? [];
-  hash.forEach((h) => tags.add(h.replace(/^#/, "")));
-  return Array.from(tags);
-}
-
 // TodoCard Component
 function TodoCard({ todo, isDragging }: { todo: Todo; isDragging?: boolean }) {
   const utils = api.useUtils();
@@ -114,10 +105,10 @@ function TodoCard({ todo, isDragging }: { todo: Todo; isDragging?: boolean }) {
                   tag.toLowerCase() === "mrf"
                     ? "bg-red-100 text-red-700"
                     : tag.toLowerCase() === "risk"
-                    ? "bg-orange-100 text-orange-700"
-                    : tag.toLowerCase() === "blocked"
-                    ? "bg-gray-200 text-gray-700"
-                    : "bg-emerald-100 text-emerald-700"
+                      ? "bg-orange-100 text-orange-700"
+                      : tag.toLowerCase() === "blocked"
+                        ? "bg-gray-200 text-gray-700"
+                        : "bg-emerald-100 text-emerald-700"
                 }`}
               >
                 {tag}
@@ -458,7 +449,9 @@ export default function TodoBoard() {
         <div className="mb-6 flex flex-wrap items-center gap-2">
           {Array.from(
             new Set(
-              todos.flatMap((t) => (t.tags ?? []).map((tg) => tg.trim()).filter(Boolean)),
+              todos.flatMap((t) =>
+                (t.tags ?? []).map((tg) => tg.trim()).filter(Boolean),
+              ),
             ),
           )
             .sort((a, b) => a.localeCompare(b))
