@@ -1,4 +1,3 @@
-
 import React from 'react';
 import { PlayIcon, StopIcon } from './IconComponents';
 

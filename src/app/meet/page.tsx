@@ -1,13 +1,14 @@
+"use client";
 
 import React from 'react';
-import { Controls } from './components/Controls';
-import { LiveTranscript } from './components/LiveTranscript';
-import { InsightsPanel } from './components/InsightsPanel';
-import { ParticipantsPanel } from './components/ParticipantsPanel';
-import { useMeetingAssistant } from './hooks/useMeetingAssistant';
-import { LogoIcon } from './components/IconComponents';
+import { Controls } from '~/components/meet/Controls';
+import { LiveTranscript } from '~/components/meet/LiveTranscript';
+import { InsightsPanel } from '~/components/meet/InsightsPanel';
+import { ParticipantsPanel } from '~/components/meet/ParticipantsPanel';
+import { useMeetingAssistant } from '~/hooks/useMeetingAssistant';
+import { LogoIcon } from '~/components/meet/IconComponents';
 
-const App: React.FC = () => {
+export default function MeetPage() {
   const {
     isListening,
     status,
@@ -54,6 +55,4 @@ const App: React.FC = () => {
       </main>
     </div>
   );
-};
-
-export default App;
+}

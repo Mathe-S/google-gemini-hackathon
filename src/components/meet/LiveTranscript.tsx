@@ -1,6 +1,5 @@
-
 import React, { useEffect, useRef } from 'react';
-import type { MeetingStatus } from '../types';
+import type { MeetingStatus } from '~/types/meeting';
 
 interface LiveTranscriptProps {
   history: string[];

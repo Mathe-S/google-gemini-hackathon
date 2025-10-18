@@ -1,6 +1,5 @@
-
 import React from 'react';
-import type { ParticipantNote } from '../types';
+import type { ParticipantNote } from '~/types/meeting';
 import { UserGroupIcon, ChatBubbleLeftRightIcon } from './IconComponents';
 
 interface ParticipantsPanelProps {
@@ -20,7 +19,7 @@ export const ParticipantsPanel: React.FC<ParticipantsPanelProps> = ({ notes }) =
                 <h4 className="text-lg font-bold text-white">{note.participant}</h4>
               </div>
               <p className="text-gray-300 mb-4">{note.summary}</p>
-              
+
               {note.suggestedQuestions.length > 0 && (
                 <div>
                     <h5 className="font-semibold text-gray-400 flex items-center gap-2 mb-2">

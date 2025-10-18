@@ -1,4 +1,3 @@
-
 export interface Insight {
   sentiment: 'Positive' | 'Neutral' | 'Negative' | 'Mixed';
   emotions: string[];

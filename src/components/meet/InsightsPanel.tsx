@@ -1,6 +1,5 @@
-
 import React from 'react';
-import type { Insight } from '../types';
+import type { Insight } from '~/types/meeting';
 import { ChartBarIcon, FaceSmileIcon, LightBulbIcon } from './IconComponents';
 
 interface InsightsPanelProps {
@@ -52,7 +51,7 @@ export const InsightsPanel: React.FC<InsightsPanelProps> = ({ insights }) => {
 
           <InsightCard icon={<LightBulbIcon />} title="Attention Level">
             <div className="w-full bg-gray-700 rounded-full h-4 mt-1">
-                <div 
+                <div
                     className={`h-4 rounded-full transition-all duration-500 ${attentionStyles[insights.attention]?.color || 'bg-gray-500'}`}
                     style={{ width: attentionStyles[insights.attention]?.width || '0%' }}
                 ></div>

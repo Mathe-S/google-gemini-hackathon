@@ -1,15 +1,14 @@
-
 import { useState, useRef, useCallback, useEffect } from 'react';
-import { GoogleGenAI, LiveSession, Modality, Type } from '@google/genai';
+import { GoogleGenAI, Modality, Type } from '@google/genai';
 import type { LiveServerMessage } from '@google/genai';
-import type { Insight, ParticipantNote, MeetingStatus } from '../types';
+import type { Insight, ParticipantNote, MeetingStatus } from '~/types/meeting';
 
 // Audio utility functions
 const encode = (bytes: Uint8Array): string => {
   let binary = '';
   const len = bytes.byteLength;
   for (let i = 0; i < len; i++) {
-    binary += String.fromCharCode(bytes[i]);
+    binary += String.fromCharCode(bytes[i] ?? 0);
   }
   return btoa(binary);
 };
@@ -18,7 +17,8 @@ const createBlob = (data: Float32Array): { data: string, mimeType: string } => {
   const l = data.length;
   const int16 = new Int16Array(l);
   for (let i = 0; i < l; i++) {
-    int16[i] = data[i] * 32768;
+    const val = data[i];
+    int16[i] = (val ?? 0) * 32768;
   }
   return {
     data: encode(new Uint8Array(int16.buffer)),
@@ -39,19 +39,20 @@ export const useMeetingAssistant = () => {
   const [insights, setInsights] = useState<Insight | null>(null);
   const [participantNotes, setParticipantNotes] = useState<ParticipantNote[] | null>(null);
 
-  const sessionRef = useRef<LiveSession | null>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const sessionRef = useRef<any>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const scriptProcessorRef = useRef<ScriptProcessorNode | null>(null);
   const mediaStreamSourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
-  
+
   // FIX: In a browser environment, setInterval returns a number, not NodeJS.Timeout.
   // Using ReturnType<typeof setInterval> is a more portable and correct type.
   const insightsIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   // FIX: In a browser environment, setInterval returns a number, not NodeJS.Timeout.
   // Using ReturnType<typeof setInterval> is a more portable and correct type.
   const notesIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  
-  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY as string });
+
+  const ai = new GoogleGenAI({ apiKey: process.env.NEXT_PUBLIC_GEMINI_API_KEY! });
 
   const getInsights = useCallback(async (text: string) => {
     if (!text.trim()) return;
@@ -71,7 +72,8 @@ export const useMeetingAssistant = () => {
           },
         },
       });
-      const result = JSON.parse(response.text);
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+      const result = JSON.parse(response.text ?? '{}');
       setInsights(result as Insight);
     } catch (e) {
       console.error('Error getting insights:', e);
@@ -99,7 +101,8 @@ export const useMeetingAssistant = () => {
           },
         },
       });
-      const result = JSON.parse(response.text);
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+      const result = JSON.parse(response.text ?? '[]');
       setParticipantNotes(result as ParticipantNote[]);
     } catch (e) {
       console.error('Error getting participant notes:', e);
@@ -110,8 +113,9 @@ export const useMeetingAssistant = () => {
   const stopListening = useCallback(() => {
     setIsListening(false);
     setStatus('stopped');
-    
+
     if (sessionRef.current) {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
       sessionRef.current.close();
       sessionRef.current = null;
     }
@@ -125,6 +129,7 @@ export const useMeetingAssistant = () => {
         mediaStreamSourceRef.current = null;
     }
     if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
+      // eslint-disable-next-line @typescript-eslint/no-floating-promises
       audioContextRef.current.close();
       audioContextRef.current = null;
     }
@@ -133,7 +138,7 @@ export const useMeetingAssistant = () => {
     if (notesIntervalRef.current) clearInterval(notesIntervalRef.current);
     insightsIntervalRef.current = null;
     notesIntervalRef.current = null;
-    
+
   }, []);
 
   const startListening = useCallback(async () => {
@@ -147,7 +152,7 @@ export const useMeetingAssistant = () => {
 
     try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        
+
         setStatus('connecting');
         const sessionPromise = ai.live.connect({
             model: 'gemini-2.5-flash-native-audio-preview-09-2025',
@@ -163,26 +168,28 @@ export const useMeetingAssistant = () => {
 
                     // FIX: 'webkitAudioContext' is a prefixed version for older browsers and not in standard TS DOM types.
                     // Cast to 'any' to allow for this cross-browser fallback.
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access
                     audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)({ sampleRate: 16000 });
                     mediaStreamSourceRef.current = audioContextRef.current.createMediaStreamSource(stream);
                     scriptProcessorRef.current = audioContextRef.current.createScriptProcessor(4096, 1, 1);
-                    
+
                     scriptProcessorRef.current.onaudioprocess = (event) => {
                         const inputData = event.inputBuffer.getChannelData(0);
                         const pcmBlob = createBlob(inputData);
+                        // eslint-disable-next-line @typescript-eslint/no-floating-promises
                         sessionPromise.then(session => {
                             // FIX: Per Gemini API guidelines, do not add extra conditional checks here.
                             // The session cleanup in stopListening is sufficient.
                             session.sendRealtimeInput({ media: pcmBlob });
                         });
                     };
-                    
+
                     mediaStreamSourceRef.current.connect(scriptProcessorRef.current);
                     scriptProcessorRef.current.connect(audioContextRef.current.destination);
                 },
                 onmessage: (message: LiveServerMessage) => {
                     if (message.serverContent?.inputTranscription) {
-                        setLiveTranscript(prev => prev + message.serverContent.inputTranscription.text);
+                        setLiveTranscript(prev => prev + (message.serverContent?.inputTranscription?.text ?? ''));
                     }
                     // FIX: Avoid stale closures by using functional state updates.
                     // This correctly captures the complete live transcript for the history
@@ -218,16 +225,18 @@ export const useMeetingAssistant = () => {
   // unnecessary re-creation of this function, which would cause connection issues.
   // The logic has been updated to no longer require them.
   }, [stopListening, ai.live]);
-  
+
   useEffect(() => {
     if (isListening) {
         insightsIntervalRef.current = setInterval(() => {
             const history = transcriptHistory.join(' ');
+            // eslint-disable-next-line @typescript-eslint/no-floating-promises
             getInsights(history.slice(-1000)); // Analyze last 1000 chars
         }, INSIGHTS_INTERVAL);
 
         notesIntervalRef.current = setInterval(() => {
             const history = transcriptHistory.join(' ');
+            // eslint-disable-next-line @typescript-eslint/no-floating-promises
             getParticipantNotes(history);
         }, NOTES_INTERVAL);
     } else {
