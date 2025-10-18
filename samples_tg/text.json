@@ -1,0 +1,36 @@
+[
+  {
+    "update_id": 442894156,
+    "message": {
+      "message_id": 5,
+      "from": {
+        "id": 2906328,
+        "is_bot": false,
+        "first_name": "Oleg",
+        "last_name": "Kudrenko",
+        "username": "kuzyakiev",
+        "language_code": "en",
+        "is_premium": true
+      },
+      "chat": {
+        "id": 2906328,
+        "first_name": "Oleg",
+        "last_name": "Kudrenko",
+        "username": "kuzyakiev",
+        "type": "private"
+      },
+      "date": 1760830425,
+      "text": "https://www.linkedin.com/in/oleg.kudrenko",
+      "entities": [
+        {
+          "offset": 0,
+          "length": 41,
+          "type": "url"
+        }
+      ],
+      "link_preview_options": {
+        "is_disabled": true
+      }
+    }
+  }
+]

@@ -1,0 +1,55 @@
+[
+  {
+    "update_id": 442894155,
+    "message": {
+      "message_id": 4,
+      "from": {
+        "id": 2906328,
+        "is_bot": false,
+        "first_name": "Oleg",
+        "last_name": "Kudrenko",
+        "username": "kuzyakiev",
+        "language_code": "en",
+        "is_premium": true
+      },
+      "chat": {
+        "id": 2906328,
+        "first_name": "Oleg",
+        "last_name": "Kudrenko",
+        "username": "kuzyakiev",
+        "type": "private"
+      },
+      "date": 1760830311,
+      "photo": [
+        {
+          "file_id": "AgACAgIAAxkBAAMEaPQjZ1VTTxQydxjfdxHFIGASk3EAApMAATIbjD6gS_1YPTmyAmSrAQADAgADcwADNgQ",
+          "file_unique_id": "AQADkwABMhuMPqBLeA",
+          "file_size": 1804,
+          "width": 90,
+          "height": 67
+        },
+        {
+          "file_id": "AgACAgIAAxkBAAMEaPQjZ1VTTxQydxjfdxHFIGASk3EAApMAATIbjD6gS_1YPTmyAmSrAQADAgADbQADNgQ",
+          "file_unique_id": "AQADkwABMhuMPqBLcg",
+          "file_size": 22005,
+          "width": 320,
+          "height": 240
+        },
+        {
+          "file_id": "AgACAgIAAxkBAAMEaPQjZ1VTTxQydxjfdxHFIGASk3EAApMAATIbjD6gS_1YPTmyAmSrAQADAgADeAADNgQ",
+          "file_unique_id": "AQADkwABMhuMPqBLfQ",
+          "file_size": 89527,
+          "width": 800,
+          "height": 600
+        },
+        {
+          "file_id": "AgACAgIAAxkBAAMEaPQjZ1VTTxQydxjfdxHFIGASk3EAApMAATIbjD6gS_1YPTmyAmSrAQADAgADeQADNgQ",
+          "file_unique_id": "AQADkwABMhuMPqBLfg",
+          "file_size": 120102,
+          "width": 1280,
+          "height": 960
+        }
+      ]
+    }
+  }
+]

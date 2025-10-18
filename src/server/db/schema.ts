@@ -8,6 +8,9 @@ import {
   varchar,
   timestamp,
   text,
+  bigint,
+  integer,
+  jsonb,
 } from "drizzle-orm/pg-core";
 
 /**
@@ -28,13 +31,14 @@ export const users = createTable(
     firstName: d.varchar({ length: 256 }),
     lastName: d.varchar({ length: 256 }),
     imageUrl: d.text(),
+    telegramId: d.bigint({ mode: "bigint" }).unique(),
     createdAt: d
       .timestamp({ withTimezone: true })
       .default(sql`CURRENT_TIMESTAMP`)
       .notNull(),
     updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
   }),
-  (t) => [index("email_idx").on(t.email)],
+  (t) => [index("email_idx").on(t.email), index("telegram_id_idx").on(t.telegramId)],
 );
 
 export const posts = createTable(
@@ -71,4 +75,30 @@ export const todos = createTable(
     updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
   }),
   (t) => [index("status_idx").on(t.status)],
+);
+
+export const notes = createTable(
+  "note",
+  (d) => ({
+    id: d.integer().primaryKey().generatedByDefaultAsIdentity(),
+    userId: d.varchar({ length: 256 }), // Clerk user ID - nullable for Telegram-only users
+    telegramId: d.bigint({ mode: "bigint" }), // Telegram user ID
+    name: d.varchar({ length: 256 }).notNull(), // e.g., "18.md"
+    path: d.varchar({ length: 512 }).notNull(), // e.g., "daily/2025/10/"
+    content: d.text().notNull().default(""),
+    noteType: d.varchar({ length: 50 }).notNull().default("daily"), // "daily", "photo", "audio", "file"
+    storageUrl: d.text(), // Google Cloud Storage URL for media files
+    metadata: d.jsonb(), // Additional Telegram message data
+    createdAt: d
+      .timestamp({ withTimezone: true })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
+  }),
+  (t) => [
+    index("note_user_id_idx").on(t.userId),
+    index("note_telegram_id_idx").on(t.telegramId),
+    index("note_path_idx").on(t.path),
+    index("note_type_idx").on(t.noteType),
+  ],
 );
