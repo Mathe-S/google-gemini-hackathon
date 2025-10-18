@@ -13,6 +13,7 @@ import {
 
 import { TRPCReactProvider } from "~/trpc/react";
 import { Toaster } from "~/components/ui/sonner";
+import { UserSyncProvider } from "~/components/user-sync-provider";
 
 export const metadata: Metadata = {
   title: "Team | Google Gemini Hackathon 2",
@@ -47,7 +48,9 @@ export default function RootLayout({
               </div>
             </div>
           </header>
-          <TRPCReactProvider>{children}</TRPCReactProvider>
+          <TRPCReactProvider>
+            <UserSyncProvider>{children}</UserSyncProvider>
+          </TRPCReactProvider>
           <Toaster position="top-right" />
         </body>
       </html>

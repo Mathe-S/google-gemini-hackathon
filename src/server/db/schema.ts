@@ -2,7 +2,13 @@
 // https://orm.drizzle.team/docs/sql-schema-declaration
 
 import { sql } from "drizzle-orm";
-import { index, pgTableCreator } from "drizzle-orm/pg-core";
+import {
+  index,
+  pgTableCreator,
+  varchar,
+  timestamp,
+  text,
+} from "drizzle-orm/pg-core";
 
 /**
  * This is an example of how to use the multi-project schema feature of Drizzle ORM. Use the same
@@ -12,6 +18,23 @@ import { index, pgTableCreator } from "drizzle-orm/pg-core";
  */
 export const createTable = pgTableCreator(
   (name) => `google-gemini-hackathon-2_${name}`,
+);
+
+export const users = createTable(
+  "user",
+  (d) => ({
+    id: d.varchar({ length: 256 }).primaryKey(), // Clerk user ID
+    email: d.varchar({ length: 256 }).notNull(),
+    firstName: d.varchar({ length: 256 }),
+    lastName: d.varchar({ length: 256 }),
+    imageUrl: d.text(),
+    createdAt: d
+      .timestamp({ withTimezone: true })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
+  }),
+  (t) => [index("email_idx").on(t.email)],
 );
 
 export const posts = createTable(
@@ -36,7 +59,11 @@ export const todos = createTable(
     status: d.varchar({ length: 50 }).notNull().default("todo"),
     assignee: d.varchar({ length: 256 }),
     order: d.integer().notNull().default(0),
-    tags: d.text().array().default(sql`ARRAY[]::text[]`).notNull(),
+    tags: d
+      .text()
+      .array()
+      .default(sql`ARRAY[]::text[]`)
+      .notNull(),
     createdAt: d
       .timestamp({ withTimezone: true })
       .default(sql`CURRENT_TIMESTAMP`)
