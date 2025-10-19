@@ -7,12 +7,43 @@ import { Card } from "~/components/ui/card";
 import { toast } from "sonner";
 import { getAllPeople, clearAllData, type Person } from "~/lib/face-database";
 import { PersonCard } from "~/components/person-card";
+import { PersonNoteLinkingDialog } from "~/components/camera/PersonNoteLinkingDialog";
 import { AlertCircle, ArrowLeft, Users, Trash2 } from "lucide-react";
+import { api, type RouterOutputs } from "~/trpc/react";
+
+type PersonNote = RouterOutputs["person"]["getPersonNotes"][number];
 
 export default function ManagePage() {
   const [people, setPeople] = useState<Person[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const [linkingPersonId, setLinkingPersonId] = useState<string | null>(null);
+  const [linkingPersonName, setLinkingPersonName] = useState<string>("");
+
+  // tRPC queries and mutations
+  const { data: personNotesData, refetch: refetchPersonNotes } = api.person.getPersonNotes.useQuery();
+
+  const linkMutation = api.person.linkToFace.useMutation({
+    onSuccess: () => {
+      toast.success("Person linked to note successfully");
+      void refetchPersonNotes();
+      setLinkingPersonId(null);
+      setLinkingPersonName("");
+    },
+    onError: (error) => {
+      toast.error(`Failed to link: ${error.message}`);
+    },
+  });
+
+  const unlinkMutation = api.person.unlinkFromFace.useMutation({
+    onSuccess: () => {
+      toast.success("Person unlinked from note successfully");
+      void refetchPersonNotes();
+    },
+    onError: (error) => {
+      toast.error(`Failed to unlink: ${error.message}`);
+    },
+  });
 
   // Load people from database
   const loadPeople = async () => {
@@ -58,6 +89,34 @@ export default function ManagePage() {
     );
   };
 
+  // Get linked note for a person
+  const getLinkedNote = (personId: string): PersonNote | null => {
+    return personNotesData?.find(note => note.personFaceId === personId) ?? null;
+  };
+
+  // Handle start linking
+  const handleStartLinking = (personId: string, personName: string) => {
+    setLinkingPersonId(personId);
+    setLinkingPersonName(personName);
+  };
+
+  // Handle link
+  const handleLink = (noteId: number) => {
+    if (!linkingPersonId) return;
+    linkMutation.mutate({ noteId, faceId: linkingPersonId });
+  };
+
+  // Handle unlink
+  const handleUnlink = (noteId: number) => {
+    if (confirm("Are you sure you want to unlink this person from their note?")) {
+      unlinkMutation.mutate({ noteId });
+    }
+  };
+
+  // Calculate linked/unlinked counts
+  const linkedCount = people.filter(p => getLinkedNote(p.id) !== null).length;
+  const unlinkedCount = people.length - linkedCount;
+
   return (
     <div className="container mx-auto p-8">
       <div className="mb-8 flex flex-col gap-6">
@@ -87,6 +146,12 @@ export default function ManagePage() {
               <span className="font-medium">
                 Total People:{" "}
                 <span className="text-blue-600">{people.length}</span>
+                {people.length > 0 && (
+                  <span className="ml-4 text-sm text-gray-600">
+                    Linked: <span className="text-green-600 font-semibold">{linkedCount}</span> |{" "}
+                    Unlinked: <span className="text-orange-600 font-semibold">{unlinkedCount}</span>
+                  </span>
+                )}
               </span>
             </div>
 
@@ -172,16 +237,35 @@ export default function ManagePage() {
       {/* People Grid */}
       {!isLoading && people.length > 0 && (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {people.map((person) => (
-            <PersonCard
-              key={person.id}
-              person={person}
-              onDeleted={handlePersonDeleted}
-              onUpdated={handlePersonUpdated}
-            />
-          ))}
+          {people.map((person) => {
+            const linkedNote = getLinkedNote(person.id);
+            return (
+              <PersonCard
+                key={person.id}
+                person={person}
+                onDeleted={handlePersonDeleted}
+                onUpdated={handlePersonUpdated}
+                linkedNote={linkedNote}
+                onStartLinking={() => handleStartLinking(person.id, person.name)}
+                onUnlink={linkedNote ? () => handleUnlink(linkedNote.id) : undefined}
+              />
+            );
+          })}
         </div>
       )}
+
+      {/* Linking Dialog */}
+      <PersonNoteLinkingDialog
+        isOpen={linkingPersonId !== null}
+        onClose={() => {
+          setLinkingPersonId(null);
+          setLinkingPersonName("");
+        }}
+        personName={linkingPersonName}
+        personId={linkingPersonId ?? ""}
+        personNotes={personNotesData ?? []}
+        onLink={handleLink}
+      />
     </div>
   );
 }

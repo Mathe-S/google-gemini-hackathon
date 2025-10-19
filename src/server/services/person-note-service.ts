@@ -132,12 +132,12 @@ export async function getPersonNotesByUserId(userId: string) {
  * Link a person note to a face database ID
  *
  * @param noteId - Person note ID
- * @param faceId - Face database ID
+ * @param faceId - Face database ID (null to unlink)
  * @returns Success status
  */
 export async function linkPersonNoteToFaceId(
   noteId: number,
-  faceId: string
+  faceId: string | null
 ): Promise<boolean> {
   try {
     await db

@@ -75,6 +75,23 @@ export const personRouter = createTRPCRouter({
     }),
 
   /**
+   * Unlink a person note from a face database ID
+   */
+  unlinkFromFace: protectedProcedure
+    .input(
+      z.object({
+        noteId: z.number(),
+      })
+    )
+    .mutation(async ({ input }) => {
+      const success = await linkPersonNoteToFaceId(input.noteId, null);
+      if (!success) {
+        throw new Error("Failed to unlink person note from face");
+      }
+      return { success: true };
+    }),
+
+  /**
    * Get person notes by Telegram ID (for testing/debugging)
    */
   getPersonNotesByTelegram: publicProcedure
