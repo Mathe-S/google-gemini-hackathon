@@ -25,7 +25,10 @@ import { db } from "~/server/db";
  *
  * @see https://trpc.io/docs/server/context
  */
-export const createTRPCContext = async (opts: { headers: Headers; rawBody?: unknown }) => {
+export const createTRPCContext = async (opts: {
+  headers: Headers;
+  rawBody?: unknown;
+}) => {
   const authData = await auth();
 
   return {
@@ -47,7 +50,10 @@ const t = initTRPC.context<typeof createTRPCContext>().create({
   transformer: superjson,
   errorFormatter({ shape, error }) {
     // Enhanced error logging in development
-    if (process.env.NODE_ENV === "development" && error.cause instanceof ZodError) {
+    if (
+      process.env.NODE_ENV === "development" &&
+      error.cause instanceof ZodError
+    ) {
       console.error("=".repeat(80));
       console.error("🔍 Zod Validation Error in Error Formatter");
       console.error("=".repeat(80));
@@ -113,6 +119,8 @@ const loggingMiddleware = t.middleware(async ({ next, path, type, ctx }) => {
           console.log("[Input hidden - sensitive endpoint]");
         }
       } catch {
+        // If JSON.stringify fails, try to convert to string safely
+        // eslint-disable-next-line @typescript-eslint/no-base-to-string
         console.log(String(ctx.rawBody));
       }
     }

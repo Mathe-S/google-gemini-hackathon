@@ -14,7 +14,6 @@ import {
 } from "~/lib/face-detection";
 import {
   recognizeAndProcessFaces,
-  formatRecognitionResult,
   getRecognitionStats,
   type RecognitionResult,
 } from "~/lib/face-recognition-manager";
@@ -366,11 +365,12 @@ export default function CameraPage() {
     }
 
     try {
-      // Recognize faces in the video frame
+      // Recognize faces in the video frame with improved settings
       const results = await recognizeAndProcessFaces(video, {
-        detectionMinConfidence: 0.5,
+        detectionMinConfidence: 0.65, // Increased for better quality
         matchThreshold: settings.matchThreshold,
         maxFaces: 10,
+        enablePreprocessing: true, // Enable automatic preprocessing
       });
 
       setRecognitionResults(results);
@@ -390,7 +390,7 @@ export default function CameraPage() {
         if (settings.showOverlay) {
           // Convert results to PersonInfo format
           const personsInfo: PersonInfo[] = results.map((r) => ({
-            name: formatRecognitionResult(r),
+            name: r.isUnknown ? "Unknown" : r.person!.name,
             role: r.person?.role,
             company: r.person?.company,
             email: r.person?.email,
@@ -469,11 +469,12 @@ export default function CameraPage() {
     }
 
     try {
-      // Recognize faces in the remote video frame
+      // Recognize faces in the remote video frame with improved settings
       const results = await recognizeAndProcessFaces(video, {
-        detectionMinConfidence: 0.5,
+        detectionMinConfidence: 0.65, // Increased for better quality
         matchThreshold: settings.matchThreshold,
         maxFaces: 10,
+        enablePreprocessing: true, // Enable automatic preprocessing
       });
 
       setRemoteRecognitionResults(results);
@@ -493,7 +494,7 @@ export default function CameraPage() {
         if (settings.showOverlay) {
           // Convert results to PersonInfo format
           const personsInfo: PersonInfo[] = results.map((r) => ({
-            name: formatRecognitionResult(r),
+            name: r.isUnknown ? "Unknown" : r.person!.name,
             role: r.person?.role,
             company: r.person?.company,
             email: r.person?.email,
@@ -527,18 +528,20 @@ export default function CameraPage() {
       stopFaceDetection();
 
       setIsCapturing(true);
-      setCaptureProgress({ current: 0, total: 5, status: "capturing" });
+      setCaptureProgress({ current: 0, total: 8, status: "capturing" }); // Updated to 8
 
       console.log("[Camera] Starting capture for:", name);
 
-      // Capture multiple face samples
+      // Capture multiple face samples with improved quality settings
       const result = await capturePersonSamples(
         videoRef.current,
         name,
         {
-          captureCount: 5,
-          intervalMs: 600,
-          minConfidence: 0.4, // Lower threshold during capture
+          captureCount: 8, // Increased from 5 for better quality
+          intervalMs: 700, // Slightly longer interval
+          minConfidence: 0.65, // Increased for better quality
+          minQualityScore: 60, // Minimum quality threshold
+          enablePreprocessing: true, // Enable preprocessing
         },
         (progress) => {
           console.log("[Camera] Capture progress:", progress);
