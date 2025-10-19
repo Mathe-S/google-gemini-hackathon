@@ -262,23 +262,25 @@ async function processUpdate(update: TelegramUpdate) {
 }
 
 /**
- * Handle text messages - check for connection code, classify intent, and route appropriately
+ * Classify message intent and route to appropriate storage
+ * Shared logic used by text, voice, and audio message handlers
  */
-async function handleTextMessage(telegramId: bigint, message: { text?: string; date: number }) {
-  if (!message.text) {
-    throw new Error("Text message has no text content");
-  }
-
-  // Check if this is a connection request
-  if (isConnectionRequest(message.text)) {
-    const connectionPattern = /^connect:([A-Z0-9]{8})$/i;
-    const connectionMatch = connectionPattern.exec(message.text);
-    const code = connectionMatch![1]!.toUpperCase();
-    return await handleConnectionRequest(telegramId, code);
-  }
-
-  const messageDate = new Date(message.date * 1000);
-
+async function classifyAndRouteMessage(
+  telegramId: bigint,
+  messageText: string,
+  messageDate: Date,
+  shouldAppendToDailyNote = false
+): Promise<{
+  success: boolean;
+  intent: "question" | "note" | "person_note";
+  noteId?: number;
+  personName?: string;
+  path?: string;
+  name?: string;
+  relatedToPerson?: string;
+  confidence?: number;
+  saved?: boolean;
+}> {
   try {
     // Get message context for intent classification
     const recentMessages = await getRecentMessages(telegramId, 5);
@@ -286,7 +288,7 @@ async function handleTextMessage(telegramId: bigint, message: { text?: string; d
 
     // Classify message intent using Gemini
     const classification = await classifyMessageIntentWithRetry(
-      message.text,
+      messageText,
       recentMessages,
       knownPersons
     );
@@ -307,15 +309,17 @@ async function handleTextMessage(telegramId: bigint, message: { text?: string; d
       // Save message context but don't create a note
       await saveMessageContext(
         telegramId,
-        message.text,
+        messageText,
         "question",
         null
       );
 
       return {
         success: true,
-        type: "question",
+        intent: "question",
         saved: false,
+        relatedToPerson: classification.relatedToPerson ?? undefined,
+        confidence: classification.confidence,
       };
     } else if (classification.intent === "person_note" && classification.relatedToPerson) {
       // Save to person-specific note
@@ -330,7 +334,7 @@ async function handleTextMessage(telegramId: bigint, message: { text?: string; d
 
       const success = await appendToPersonNote(
         personNote.id,
-        message.text,
+        messageText,
         personNote.content,
         messageDate
       );
@@ -339,19 +343,39 @@ async function handleTextMessage(telegramId: bigint, message: { text?: string; d
         throw new Error("Failed to append to person note");
       }
 
+      // ALSO append to daily note with [About: PersonName] prefix if requested
+      if (shouldAppendToDailyNote) {
+        const dailyNotePath = formatDailyNotePath(messageDate);
+        const dailyNoteName = formatDailyNoteName(messageDate);
+        const dailyNote = await getOrCreateDailyNote(telegramId, dailyNotePath, dailyNoteName);
+
+        if (dailyNote) {
+          const dailyNoteText = `[About: ${classification.relatedToPerson}] ${messageText}`;
+          await appendToDailyNote(
+            dailyNote.id,
+            dailyNoteText,
+            dailyNote.content,
+            messageDate
+          );
+          console.log(`Person note also appended to daily note: ${dailyNote.id}`);
+        }
+      }
+
       // Save message context
       await saveMessageContext(
         telegramId,
-        message.text,
+        messageText,
         "person_note",
         classification.relatedToPerson
       );
 
       return {
         success: true,
-        type: "person_note",
+        intent: "person_note",
         noteId: personNote.id,
         personName: personNote.personName,
+        relatedToPerson: classification.relatedToPerson,
+        confidence: classification.confidence,
       };
     } else {
       // Default: save to daily note
@@ -365,7 +389,7 @@ async function handleTextMessage(telegramId: bigint, message: { text?: string; d
 
       const success = await appendToDailyNote(
         note.id,
-        message.text,
+        messageText,
         note.content,
         messageDate,
       );
@@ -377,17 +401,19 @@ async function handleTextMessage(telegramId: bigint, message: { text?: string; d
       // Save message context
       await saveMessageContext(
         telegramId,
-        message.text,
+        messageText,
         "note",
         null
       );
 
       return {
         success: true,
-        type: "note",
+        intent: "note",
         noteId: note.id,
         path,
         name,
+        relatedToPerson: classification.relatedToPerson ?? undefined,
+        confidence: classification.confidence,
       };
     }
   } catch (error) {
@@ -404,7 +430,7 @@ async function handleTextMessage(telegramId: bigint, message: { text?: string; d
 
     const success = await appendToDailyNote(
       note.id,
-      message.text,
+      messageText,
       note.content,
       messageDate,
     );
@@ -415,12 +441,51 @@ async function handleTextMessage(telegramId: bigint, message: { text?: string; d
 
     return {
       success: true,
-      type: "text",
+      intent: "note",
       noteId: note.id,
       path,
       name,
     };
   }
+}
+
+/**
+ * Handle text messages - check for connection code, classify intent, and route appropriately
+ */
+async function handleTextMessage(telegramId: bigint, message: { text?: string; date: number }) {
+  if (!message.text) {
+    throw new Error("Text message has no text content");
+  }
+
+  // Check if this is a connection request
+  if (isConnectionRequest(message.text)) {
+    const connectionPattern = /^connect:([A-Z0-9]{8})$/i;
+    const connectionMatch = connectionPattern.exec(message.text);
+    const code = connectionMatch![1]!.toUpperCase();
+    return await handleConnectionRequest(telegramId, code);
+  }
+
+  const messageDate = new Date(message.date * 1000);
+
+  // Use shared classification and routing logic
+  // Pass shouldAppendToDailyNote=true so person notes are also copied to daily notes
+  const result = await classifyAndRouteMessage(
+    telegramId,
+    message.text,
+    messageDate,
+    true // shouldAppendToDailyNote
+  );
+
+  // Map the result to the expected return format for text messages
+  return {
+    success: result.success,
+    type: result.intent === "question" ? "question" : result.intent === "person_note" ? "person_note" : "note",
+    noteId: result.noteId,
+    personName: result.personName,
+    path: result.path,
+    name: result.name,
+    saved: result.saved,
+  };
 }
 
 /**
@@ -551,7 +616,7 @@ async function handlePhotoMessage(telegramId: bigint, message: { photo?: unknown
 }
 
 /**
- * Handle voice messages - transcribe and append to daily note
+ * Handle voice messages - transcribe and classify intent, then route appropriately
  */
 async function handleVoiceMessage(telegramId: bigint, message: { voice?: { duration: number; mime_type: string; file_id: string }; date: number }) {
   const fileInfo = getTelegramFileInfo(message as never);
@@ -570,6 +635,7 @@ async function handleVoiceMessage(telegramId: bigint, message: { voice?: { durat
   // Transcribe the audio using Gemini AI
   let transcription: string | null = null;
   let transcriptionStatus: "success" | "failed" | "skipped" = "skipped";
+  let classificationResult: Awaited<ReturnType<typeof classifyAndRouteMessage>> | null = null;
 
   try {
     console.log(`Attempting to transcribe voice message (${message.voice?.duration}s, ${contentType})...`);
@@ -577,31 +643,41 @@ async function handleVoiceMessage(telegramId: bigint, message: { voice?: { durat
     transcriptionStatus = "success";
     console.log(`Transcription successful: ${transcription.length} characters`);
 
-    // Append transcription to daily note
+    // Format the transcription with voice metadata
+    const formattedTranscription = formatVoiceTranscription(
+      transcription,
+      message.voice?.duration ?? 0,
+      messageDate
+    );
+
+    // Classify and route the transcribed message
+    // Use the clean transcription for classification, but save the formatted version
+    classificationResult = await classifyAndRouteMessage(
+      telegramId,
+      formattedTranscription,
+      messageDate,
+      true // shouldAppendToDailyNote for person notes
+    );
+
+    console.log(`Voice message classified and routed successfully`);
+  } catch (error) {
+    transcriptionStatus = "failed";
+    console.error("Failed to transcribe voice message:", error);
+
+    // Fallback: save error info to daily note
     const dailyNotePath = formatDailyNotePath(messageDate);
     const dailyNoteName = formatDailyNoteName(messageDate);
     const dailyNote = await getOrCreateDailyNote(telegramId, dailyNotePath, dailyNoteName);
 
     if (dailyNote) {
-      const formattedTranscription = formatVoiceTranscription(
-        transcription,
-        message.voice?.duration ?? 0,
-        messageDate
-      );
-
+      const errorMessage = `🎤 Voice Note (${message.voice?.duration ?? 0}s) - Transcription failed`;
       await appendToDailyNote(
         dailyNote.id,
-        formattedTranscription,
+        errorMessage,
         dailyNote.content,
         messageDate
       );
-      console.log(`Transcription appended to daily note: ${dailyNote.id}`);
-    } else {
-      console.warn("Failed to get or create daily note for transcription");
     }
-  } catch (error) {
-    transcriptionStatus = "failed";
-    console.error("Failed to transcribe voice message:", error);
   }
 
   return {
@@ -609,11 +685,16 @@ async function handleVoiceMessage(telegramId: bigint, message: { voice?: { durat
     type: "voice",
     transcription,
     transcriptionStatus,
+    intent: classificationResult?.intent,
+    relatedToPerson: classificationResult?.relatedToPerson,
+    confidence: classificationResult?.confidence,
+    noteId: classificationResult?.noteId,
+    personName: classificationResult?.personName,
   };
 }
 
 /**
- * Handle audio messages - transcribe and append to daily note
+ * Handle audio messages - transcribe and classify intent, then route appropriately
  */
 async function handleAudioMessage(telegramId: bigint, message: { audio?: { duration: number; file_id: string }; date: number }) {
   const fileInfo = getTelegramFileInfo(message as never);
@@ -632,6 +713,7 @@ async function handleAudioMessage(telegramId: bigint, message: { audio?: { durat
   // Transcribe the audio using Gemini AI
   let transcription: string | null = null;
   let transcriptionStatus: "success" | "failed" | "skipped" = "skipped";
+  let classificationResult: Awaited<ReturnType<typeof classifyAndRouteMessage>> | null = null;
 
   try {
     console.log(`Attempting to transcribe audio message (${message.audio?.duration}s, ${contentType})...`);
@@ -639,31 +721,41 @@ async function handleAudioMessage(telegramId: bigint, message: { audio?: { durat
     transcriptionStatus = "success";
     console.log(`Transcription successful: ${transcription.length} characters`);
 
-    // Append transcription to daily note
+    // Format the transcription with audio metadata
+    const formattedTranscription = formatVoiceTranscription(
+      transcription,
+      message.audio?.duration ?? 0,
+      messageDate
+    );
+
+    // Classify and route the transcribed message
+    // Use the formatted transcription for both classification and storage
+    classificationResult = await classifyAndRouteMessage(
+      telegramId,
+      formattedTranscription,
+      messageDate,
+      true // shouldAppendToDailyNote for person notes
+    );
+
+    console.log(`Audio message classified and routed successfully`);
+  } catch (error) {
+    transcriptionStatus = "failed";
+    console.error("Failed to transcribe audio message:", error);
+
+    // Fallback: save error info to daily note
     const dailyNotePath = formatDailyNotePath(messageDate);
     const dailyNoteName = formatDailyNoteName(messageDate);
     const dailyNote = await getOrCreateDailyNote(telegramId, dailyNotePath, dailyNoteName);
 
     if (dailyNote) {
-      const formattedTranscription = formatVoiceTranscription(
-        transcription,
-        message.audio?.duration ?? 0,
-        messageDate
-      );
-
+      const errorMessage = `🎤 Audio Note (${message.audio?.duration ?? 0}s) - Transcription failed`;
       await appendToDailyNote(
         dailyNote.id,
-        formattedTranscription,
+        errorMessage,
         dailyNote.content,
         messageDate
       );
-      console.log(`Transcription appended to daily note: ${dailyNote.id}`);
-    } else {
-      console.warn("Failed to get or create daily note for transcription");
     }
-  } catch (error) {
-    transcriptionStatus = "failed";
-    console.error("Failed to transcribe audio message:", error);
   }
 
   return {
@@ -671,6 +763,11 @@ async function handleAudioMessage(telegramId: bigint, message: { audio?: { durat
     type: "audio",
     transcription,
     transcriptionStatus,
+    intent: classificationResult?.intent,
+    relatedToPerson: classificationResult?.relatedToPerson,
+    confidence: classificationResult?.confidence,
+    noteId: classificationResult?.noteId,
+    personName: classificationResult?.personName,
   };
 }
 
