@@ -21,5 +21,10 @@ class Config:
     # Timeouts (extended for demo to cache more agents)
     ANALYSIS_TIMEOUT: int = int(os.getenv("ANALYSIS_TIMEOUT", "120"))
     AGENTIC_TIMEOUT: int = int(os.getenv("AGENTIC_TIMEOUT", "180"))  # Extended to 120s for thorough agent discovery
+    
+    # AI Fallback Configuration
+    USE_AI_FALLBACK: bool = os.getenv("USE_AI_FALLBACK", "true").lower() == "true"
+    USE_AGENTIC_FOR_DISCOVERY: bool = os.getenv("USE_AGENTIC_FOR_DISCOVERY", "true").lower() == "true"
+    MIN_TEXT_LENGTH_FOR_AI: int = int(os.getenv("MIN_TEXT_LENGTH_FOR_AI", "150"))  # Minimum chars before using AI (paragraph-level)
 
 config = Config()

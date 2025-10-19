@@ -1,15 +1,18 @@
 import { Button } from "~/components/ui/button";
 import { LiveTranscript } from "~/components/meet/LiveTranscript";
+import type { MeetingStatus } from "~/types/meeting";
 
 interface SpeechControlsProps {
   isListening: boolean;
   isCameraActive: boolean;
-  speechStatus: string;
+  speechStatus: MeetingStatus;
   speechError: string | null;
   liveTranscript: string;
   transcriptHistory: string[];
   onStartListening: () => void;
   onStopListening: () => void;
+  showTranscript?: boolean;
+  onToggleTranscript?: () => void;
 }
 
 export function SpeechControls({
@@ -21,6 +24,8 @@ export function SpeechControls({
   transcriptHistory,
   onStartListening,
   onStopListening,
+  showTranscript = true,
+  onToggleTranscript,
 }: SpeechControlsProps) {
   if (!isCameraActive) return null;
 
@@ -44,6 +49,15 @@ export function SpeechControls({
             ⏹️ Stop Listening
           </Button>
         )}
+        {onToggleTranscript && (
+          <Button
+            onClick={onToggleTranscript}
+            variant="outline"
+            className="border-cyan-500 text-cyan-400 hover:bg-cyan-500/10"
+          >
+            {showTranscript ? "📝 Hide Transcript" : "📝 Show Transcript"}
+          </Button>
+        )}
       </div>
 
       {/* Speech Error Display */}
@@ -54,23 +68,25 @@ export function SpeechControls({
       )}
 
       {/* Transcript Display */}
-      <div className="flex max-h-[400px] min-h-[200px] flex-col rounded-lg bg-gray-800 p-4">
-        <div className="mb-2 flex items-center justify-between">
-          <h3 className="text-lg font-semibold text-cyan-400">
-            Live Transcript
-          </h3>
-          {isListening && (
-            <span className="animate-pulse text-xs text-emerald-400">
-              ● Recording
-            </span>
-          )}
+      {showTranscript && (
+        <div className="flex max-h-[400px] min-h-[200px] flex-col rounded-lg bg-gray-800 p-4">
+          <div className="mb-2 flex items-center justify-between">
+            <h3 className="text-lg font-semibold text-cyan-400">
+              Live Transcript
+            </h3>
+            {isListening && (
+              <span className="animate-pulse text-xs text-emerald-400">
+                ● Recording
+              </span>
+            )}
+          </div>
+          <LiveTranscript
+            history={transcriptHistory}
+            live={liveTranscript}
+            status={speechStatus}
+          />
         </div>
-        <LiveTranscript
-          history={transcriptHistory}
-          live={liveTranscript}
-          status={speechStatus}
-        />
-      </div>
+      )}
     </>
   );
 }

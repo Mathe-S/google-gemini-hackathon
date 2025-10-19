@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Card } from "~/components/ui/card";
+import { Button } from "~/components/ui/button";
 import { loadFaceDetectionModels } from "~/lib/face-detection";
 import { getRecognitionStats } from "~/lib/face-recognition-manager";
 import { initDatabase, getDatabaseStats } from "~/lib/face-database";
@@ -52,6 +53,10 @@ export default function CameraPage() {
     loadSettings(),
   );
   const [showSettings, setShowSettings] = useState(false);
+  
+  // Optional features
+  const [showTranscript, setShowTranscript] = useState(true);
+  const [showAgentRecommender, setShowAgentRecommender] = useState(true);
 
   // Notification system
   const [notificationRefreshTrigger, setNotificationRefreshTrigger] =
@@ -344,7 +349,20 @@ export default function CameraPage() {
               transcriptHistory={transcriptHistory}
               onStartListening={startMeetingListening}
               onStopListening={stopMeetingListening}
+              showTranscript={showTranscript}
+              onToggleTranscript={() => setShowTranscript(!showTranscript)}
             />
+            
+            {/* Agent Recommender Toggle */}
+            {camera.isCameraActive && (
+              <Button
+                onClick={() => setShowAgentRecommender(!showAgentRecommender)}
+                variant="outline"
+                className="border-emerald-500 text-emerald-400 hover:bg-emerald-500/10"
+              >
+                {showAgentRecommender ? "🤖 Hide Agent Recommender" : "🤖 Show Agent Recommender"}
+              </Button>
+            )}
 
             {/* Status and statistics */}
             <StatsDisplay
