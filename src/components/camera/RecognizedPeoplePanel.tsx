@@ -4,7 +4,7 @@
  * Panel showing recognized people in the meeting with their notes and AI-generated advice
  */
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { ChevronDown, ChevronUp, Users } from "lucide-react";
 import { PersonInfoPanel } from "~/components/meet/PersonInfoPanel";
 import type { RecognitionResult } from "~/lib/face-recognition-manager";
@@ -20,19 +20,25 @@ export function RecognizedPeoplePanel({
   isMinimized,
   onToggleMinimize,
 }: RecognizedPeoplePanelProps) {
-  // Filter to only known people (not unknowns)
-  const recognizedPeople = recognitionResults.filter((r) => !r.isUnknown && r.person);
+  // Persist recognized people throughout the session to prevent flickering
+  const [persistedPeople, setPersistedPeople] = useState<Map<string, RecognitionResult>>(new Map());
 
-  // Group by person to avoid duplicates
-  const uniquePeople = recognizedPeople.reduce((acc, result) => {
-    const personId = result.person!.id;
-    if (!acc.has(personId)) {
-      acc.set(personId, result);
-    }
-    return acc;
-  }, new Map<string, RecognitionResult>());
+  // Update persisted people when new people are recognized
+  useEffect(() => {
+    recognitionResults.forEach((result) => {
+      if (!result.isUnknown && result.person) {
+        setPersistedPeople((prev) => {
+          const newMap = new Map(prev);
+          if (!newMap.has(result.person!.id)) {
+            newMap.set(result.person!.id, result);
+          }
+          return newMap;
+        });
+      }
+    });
+  }, [recognitionResults]);
 
-  const peopleArray = Array.from(uniquePeople.values());
+  const peopleArray = Array.from(persistedPeople.values());
 
   return (
     <div className="border-b border-gray-200">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { PanelHeader } from "./PanelHeader";
 import { CheckSquare, Clock, AlertCircle, Users, Calendar, Sparkles } from "lucide-react";
 import type { ActionItem, Decision, NextMeeting } from "~/lib/action-item-extractor";
@@ -26,6 +26,14 @@ export function ActionItemsPanel({
   confidence,
 }: ActionItemsPanelProps) {
   const [completedItems, setCompletedItems] = useState<Set<string>>(new Set());
+
+  // Auto-minimize when panel becomes empty
+  useEffect(() => {
+    const isEmpty = actionItems.length === 0 && decisions.length === 0 && !nextMeeting && !isExtracting;
+    if (isEmpty && !isMinimized) {
+      onToggleMinimize();
+    }
+  }, [actionItems.length, decisions.length, nextMeeting, isExtracting, isMinimized, onToggleMinimize]);
 
   const toggleComplete = (itemId: string) => {
     setCompletedItems(prev => {
