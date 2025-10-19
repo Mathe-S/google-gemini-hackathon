@@ -4,71 +4,50 @@ import json
 import os
 from typing import List, Dict, Any, Optional
 from datetime import datetime
-from config import config
 
 
 class OracleClient:
-    """Client for Oracle Database operations."""
+    """Client for Oracle Database operations using thin mode."""
     
     def __init__(self):
         self.user = os.getenv('ORACLE_USER')
         self.password = os.getenv('ORACLE_PASSWORD')
         self.dsn = os.getenv('ORACLE_DSN')
         self.wallet_location = os.getenv('ORACLE_WALLET_LOCATION', './wallet')
-        self.wallet_password = os.getenv('ORACLE_WALLET_PASSWORD')
+        self.wallet_password = os.getenv('ORACLE_WALLET_PASSWORD', '')
         
-        self.pool = None
+        self.connection = None
         self._initialized = False
         
         print(f"[Oracle] Initializing Oracle client")
         print(f"[Oracle] User: {self.user}")
         print(f"[Oracle] DSN: {self.dsn}")
         print(f"[Oracle] Wallet location: {self.wallet_location}")
-    
+
     async def initialize(self):
-        """Initialize the Oracle connection pool."""
+        """Initialize Oracle connection in THIN mode (no client library needed)"""
         if self._initialized:
             return
         
         try:
-            # Configure Oracle wallet for secure connection
-            if self.wallet_location and os.path.exists(self.wallet_location):
-                oracledb.init_oracle_client(config_dir=self.wallet_location)
-                print(f"[Oracle] Initialized Oracle client with wallet from {self.wallet_location}")
+            # ✅ THIN MODE - No init_oracle_client() call needed!
             
-            # Create connection pool
-            self.pool = oracledb.create_pool(
+            # For Autonomous Database with wallet
+            self.connection = await oracledb.connect_async(
                 user=self.user,
                 password=self.password,
                 dsn=self.dsn,
-                min=2,
-                max=10,
-                increment=1,
-                threaded=True
+                config_dir=self.wallet_location,  # This works in thin mode
+                wallet_location=self.wallet_location,
+                wallet_password=self.wallet_password  # Add password if wallet is encrypted
             )
             
             self._initialized = True
-            print(f"[Oracle] ✅ Connection pool created successfully")
-            
-            # Test connection
-            await self._test_connection()
+            print(f"[Oracle] ✅ Connected successfully (thin mode)")
+            print(f"[Oracle] Version: {self.connection.version}")
             
         except Exception as e:
             print(f"[Oracle] ❌ Failed to initialize: {e}")
-            raise
-    
-    async def _test_connection(self):
-        """Test the database connection."""
-        try:
-            connection = self.pool.acquire()
-            cursor = connection.cursor()
-            cursor.execute("SELECT 'Connection successful' FROM DUAL")
-            result = cursor.fetchone()
-            cursor.close()
-            connection.close()
-            print(f"[Oracle] ✅ Connection test: {result[0]}")
-        except Exception as e:
-            print(f"[Oracle] ❌ Connection test failed: {e}")
             raise
     
     async def save_agent_cache(self, query: str, agent: Dict[str, Any]):
@@ -77,8 +56,7 @@ class OracleClient:
             await self.initialize()
         
         try:
-            connection = self.pool.acquire()
-            cursor = connection.cursor()
+            cursor = self.connection.cursor()
             
             # Insert or update agent cache
             sql = """
@@ -96,7 +74,7 @@ class OracleClient:
                 VALUES (:1, :2, :3, :4, :5, SYSTIMESTAMP)
             """
             
-            cursor.execute(sql, [
+            await cursor.execute(sql, [
                 query.lower().strip(),
                 agent.get('address', ''),
                 agent.get('name', ''),
@@ -104,9 +82,8 @@ class OracleClient:
                 json.dumps(agent.get('capabilities', []))
             ])
             
-            connection.commit()
-            cursor.close()
-            connection.close()
+            await self.connection.commit()
+            await cursor.close()
             
             print(f"[Oracle] ✅ Saved agent '{agent.get('name')}' to cache for query '{query}'")
             
@@ -120,8 +97,7 @@ class OracleClient:
             await self.initialize()
         
         try:
-            connection = self.pool.acquire()
-            cursor = connection.cursor()
+            cursor = self.connection.cursor()
             
             # Build query with IN clause
             query_list = [q.lower().strip() for q in queries]
@@ -138,10 +114,10 @@ class OracleClient:
             params = {f'q{i}': q for i, q in enumerate(query_list)}
             params['max_agents'] = max_agents
             
-            cursor.execute(sql, params)
+            await cursor.execute(sql, params)
             
             agents = []
-            for row in cursor:
+            async for row in cursor:
                 agent = {
                     'query': row[0],
                     'address': row[1],
@@ -153,8 +129,7 @@ class OracleClient:
                 }
                 agents.append(agent)
             
-            cursor.close()
-            connection.close()
+            await cursor.close()
             
             print(f"[Oracle] ✅ Retrieved {len(agents)} agents from cache")
             return agents
@@ -175,17 +150,16 @@ class OracleClient:
             await self.initialize()
         
         try:
-            connection = self.pool.acquire()
-            cursor = connection.cursor()
+            cursor = self.connection.cursor()
             
             address = agent.get('address', '')
             
             # Check if agent exists
-            cursor.execute(
+            await cursor.execute(
                 "SELECT appearance_count, interest_count FROM agent_interest WHERE address = :1",
                 [address]
             )
-            result = cursor.fetchone()
+            result = await cursor.fetchone()
             
             if result:
                 # Update existing record
@@ -203,7 +177,7 @@ class OracleClient:
                         last_seen = SYSTIMESTAMP
                     WHERE address = :1
                     """
-                cursor.execute(sql, [address])
+                await cursor.execute(sql, [address])
             else:
                 # Insert new record
                 appearance_count = 1 if interest_type == 'appearance' else 0
@@ -215,7 +189,7 @@ class OracleClient:
                 VALUES (:1, :2, :3, :4, :5, :6, SYSTIMESTAMP, SYSTIMESTAMP)
                 """
                 
-                cursor.execute(sql, [
+                await cursor.execute(sql, [
                     address,
                     agent.get('name', ''),
                     agent.get('description', ''),
@@ -224,9 +198,8 @@ class OracleClient:
                     interest_count
                 ])
             
-            connection.commit()
-            cursor.close()
-            connection.close()
+            await self.connection.commit()
+            await cursor.close()
             
             print(f"[Oracle] ✅ Tracked {interest_type} for agent '{agent.get('name')}'")
             
@@ -240,8 +213,7 @@ class OracleClient:
             await self.initialize()
         
         try:
-            connection = self.pool.acquire()
-            cursor = connection.cursor()
+            cursor = self.connection.cursor()
             
             sql = """
             SELECT address, name, description, capabilities, 
@@ -251,10 +223,10 @@ class OracleClient:
             ORDER BY interest_count DESC, appearance_count DESC
             """
             
-            cursor.execute(sql, [min_interest])
+            await cursor.execute(sql, [min_interest])
             
             agents = []
-            for row in cursor:
+            async for row in cursor:
                 agent = {
                     'address': row[0],
                     'name': row[1],
@@ -267,8 +239,7 @@ class OracleClient:
                 }
                 agents.append(agent)
             
-            cursor.close()
-            connection.close()
+            await cursor.close()
             
             print(f"[Oracle] ✅ Retrieved {len(agents)} interested agents")
             return agents
@@ -283,8 +254,7 @@ class OracleClient:
             await self.initialize()
         
         try:
-            connection = self.pool.acquire()
-            cursor = connection.cursor()
+            cursor = self.connection.cursor()
             
             sql = """
             SELECT appearance_count, interest_count
@@ -292,11 +262,10 @@ class OracleClient:
             WHERE address = :1
             """
             
-            cursor.execute(sql, [address])
-            result = cursor.fetchone()
+            await cursor.execute(sql, [address])
+            result = await cursor.fetchone()
             
-            cursor.close()
-            connection.close()
+            await cursor.close()
             
             if result:
                 return {
@@ -308,12 +277,12 @@ class OracleClient:
         except Exception as e:
             print(f"[Oracle] ❌ Error retrieving agent interest data: {e}")
             return None
-    
+
     async def close(self):
-        """Close the connection pool."""
-        if self.pool:
-            self.pool.close()
-            print("[Oracle] ✅ Connection pool closed")
+        """Close Oracle connection"""
+        if self.connection:
+            await self.connection.close()
+            print("[Oracle] ✅ Connection closed")
 
 
 # Singleton instance
