@@ -1,19 +1,20 @@
-Multi-person video call where AI can:
-1. figure out the background of each person (based on information we've stored in nodes from before)
-2. translate language from one to the next
-3. change complexity for expertise level
-4. (possible) watches for comprehension and simplifies/rephrases if not understandable
-5. remembers context in conversation
-
-We need: 
-
-1. vision input that detects faces, checks for comprehension, sees who is speaking
-2. audio input of speech from each person, detects langauges (we could limit to language list of individual), possibly tone/sentiment analysis
-3. context layer which profiles each person's background, role, expertise, etc. that comes from nodes
-4. output layer which translates text (probably captions?), rephrases if confusion
-
-
-
 Our demo: 
 could be video call, one of us presents with our screen, at minimum two people in the call
 
+
+Current status:
+- detects faces
+- can see who is speaking of two people in meeting
+- audio input of speech in pre-brief call, parses name of other person in meeting, objective
+- audio input during meeting results in transcript, transcript used for finding relevant agents in ASI
+- able to add user information in the database
+- can say who people are, default is other attendee
+ 
+
+Todo status: 
+- need to find background for individuals from cached data on people
+- need to set up translation between languages
+- need to set up changing complexity
+- need to set up comprehension checks 
+- need to check meeting summary 
+- need to check for input into user profiles from meeting summary and pre brief information 
