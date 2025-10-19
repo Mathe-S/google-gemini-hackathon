@@ -32,7 +32,6 @@ import {
   filterDetectedPeople,
 } from "~/lib/meeting-helpers";
 import { Mic, MicOff } from "lucide-react";
-import { P2PConnectionCard } from "~/components/camera/P2PConnectionCard";
 import { useCameraHeader } from "~/components/camera-header-provider";
 import { VideoDisplay } from "~/components/camera/VideoDisplay";
 import { CameraControls } from "~/components/camera/CameraControls";
@@ -394,12 +393,12 @@ export default function CameraPage() {
   // Handle dismissing all people
   const handleDismissAll = async () => {
     if (notificationQueue.queue.length === 0) return;
-    
+
     // Mark all as processed
     notificationQueue.queue.forEach((item) => {
       refs.processedPeopleIds.current.add(item.unknown.id);
     });
-    
+
     await unknownPersonHandler.handleDismissAll(
       notificationQueue.queue,
       notificationQueue.clearQueue,
@@ -427,36 +426,54 @@ export default function CameraPage() {
     ).length,
   };
 
-  // Update camera header data for the layout
+  // Update camera header and connection data for the layout
   useEffect(() => {
     setCameraHeaderData({
-      dbStats,
-      onSettingsClick: () => setShowSettings(true),
-      isInCall: peerConnection.isInCall,
-      actionItems: actionItemExtraction.result?.actionItems || [],
-      decisions: actionItemExtraction.result?.decisions || [],
-      isProcessing: actionItemExtraction.isExtracting,
-      onExportText: () =>
-        meetingIntelligence.exportAsText(
-          actionItemExtraction.result?.actionItems || [],
-          actionItemExtraction.result?.decisions || [],
-          meeting.meetingId,
-          sidebarParticipants,
-        ),
-      onEmailSummary: () =>
-        meetingIntelligence.emailSummary(
-          actionItemExtraction.result?.actionItems || [],
-          actionItemExtraction.result?.decisions || [],
-          meeting.meetingId,
-          sidebarParticipants,
-        ),
-      onCopySummary: () =>
-        void meetingIntelligence.copySummaryToClipboard(
-          actionItemExtraction.result?.actionItems || [],
-          actionItemExtraction.result?.decisions || [],
-          meeting.meetingId,
-          sidebarParticipants,
-        ),
+      header: {
+        dbStats,
+        onSettingsClick: () => setShowSettings(true),
+        isInCall: peerConnection.isInCall,
+        actionItems: actionItemExtraction.result?.actionItems || [],
+        decisions: actionItemExtraction.result?.decisions || [],
+        isProcessing: actionItemExtraction.isExtracting,
+        onExportText: () =>
+          meetingIntelligence.exportAsText(
+            actionItemExtraction.result?.actionItems || [],
+            actionItemExtraction.result?.decisions || [],
+            meeting.meetingId,
+            sidebarParticipants,
+          ),
+        onEmailSummary: () =>
+          meetingIntelligence.emailSummary(
+            actionItemExtraction.result?.actionItems || [],
+            actionItemExtraction.result?.decisions || [],
+            meeting.meetingId,
+            sidebarParticipants,
+          ),
+        onCopySummary: () =>
+          void meetingIntelligence.copySummaryToClipboard(
+            actionItemExtraction.result?.actionItems || [],
+            actionItemExtraction.result?.decisions || [],
+            meeting.meetingId,
+            sidebarParticipants,
+          ),
+      },
+      connection: {
+        myPeerId: peerConnection.myPeerId,
+        peerConnectionState: peerConnection.peerConnectionState,
+        isInCall: peerConnection.isInCall,
+        remotePeerId: peerConnection.remotePeerId,
+        onRemotePeerIdChange: peerConnection.setRemotePeerId,
+        onCopyPeerId: peerConnection.copyPeerId,
+        onShareLink: peerConnection.shareLink,
+        onCallPeer: () => void peerConnection.callPeer(),
+        onEndCall: peerConnection.endCall,
+        isCameraActive: camera.isCameraActive,
+        onSetBrief: brief.briefDismissed
+          ? () => brief.setShowPreMeetingBrief(true)
+          : undefined,
+        hasBrief: !!brief.parsedBrief,
+      },
     });
 
     // Clean up when component unmounts
@@ -466,6 +483,18 @@ export default function CameraPage() {
   }, [
     dbStats,
     peerConnection.isInCall,
+    peerConnection.myPeerId,
+    peerConnection.peerConnectionState,
+    peerConnection.remotePeerId,
+    peerConnection.setRemotePeerId,
+    peerConnection.copyPeerId,
+    peerConnection.shareLink,
+    peerConnection.callPeer,
+    peerConnection.endCall,
+    camera.isCameraActive,
+    brief.briefDismissed,
+    brief.parsedBrief,
+    brief.setShowPreMeetingBrief,
     actionItemExtraction.result,
     actionItemExtraction.isExtracting,
     meeting.meetingId,
@@ -476,31 +505,7 @@ export default function CameraPage() {
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-gray-50">
-      {/* Connection Card */}
-      <div className="border-b border-gray-200 bg-white p-4">
-        <div className="mx-auto max-w-7xl">
-          <P2PConnectionCard
-            myPeerId={peerConnection.myPeerId}
-            peerConnectionState={peerConnection.peerConnectionState}
-            isInCall={peerConnection.isInCall}
-            remotePeerId={peerConnection.remotePeerId}
-            onRemotePeerIdChange={peerConnection.setRemotePeerId}
-            onCopyPeerId={peerConnection.copyPeerId}
-            onShareLink={peerConnection.shareLink}
-            onCallPeer={() => void peerConnection.callPeer()}
-            onEndCall={peerConnection.endCall}
-            isCameraActive={camera.isCameraActive}
-            onSetBrief={
-              brief.briefDismissed
-                ? () => brief.setShowPreMeetingBrief(true)
-                : undefined
-            }
-            hasBrief={!!brief.parsedBrief}
-          />
-        </div>
-      </div>
-
-      {/* Main Content Area */}
+      {/* Main Content Area - Header and Connection moved to topbar */}
       <div className="flex flex-1 overflow-hidden">
         {/* Left Side - Video Area (70%) */}
         <div className="flex flex-1 flex-col overflow-y-auto p-4">

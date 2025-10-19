@@ -18,9 +18,29 @@ interface CameraHeaderData {
   onCopySummary: () => void;
 }
 
+interface P2PConnectionData {
+  myPeerId: string;
+  peerConnectionState: string;
+  isInCall: boolean;
+  remotePeerId: string;
+  onRemotePeerIdChange: (value: string) => void;
+  onCopyPeerId: () => void;
+  onShareLink: () => void;
+  onCallPeer: () => void;
+  onEndCall: () => void;
+  isCameraActive: boolean;
+  onSetBrief?: () => void;
+  hasBrief?: boolean;
+}
+
+interface CameraPageData {
+  header: CameraHeaderData;
+  connection: P2PConnectionData;
+}
+
 interface CameraHeaderContextValue {
-  data: CameraHeaderData | null;
-  setData: (data: CameraHeaderData | null) => void;
+  data: CameraPageData | null;
+  setData: (data: CameraPageData | null) => void;
 }
 
 const CameraHeaderContext = createContext<CameraHeaderContextValue | null>(
@@ -28,7 +48,7 @@ const CameraHeaderContext = createContext<CameraHeaderContextValue | null>(
 );
 
 export function CameraHeaderProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<CameraHeaderData | null>(null);
+  const [data, setData] = useState<CameraPageData | null>(null);
 
   return (
     <CameraHeaderContext.Provider value={{ data, setData }}>
