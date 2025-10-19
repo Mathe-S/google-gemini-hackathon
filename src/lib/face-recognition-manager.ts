@@ -17,6 +17,7 @@ import {
   personToFloat32Arrays,
   type Person,
 } from "./face-database";
+import { preprocessAuto } from "./image-prepr";
 
 /**
  * Recognition result for a detected face
@@ -36,19 +37,21 @@ export interface RecognitionConfig {
   matchThreshold: number; // Maximum distance for face matching (lower = stricter)
   unknownThreshold: number; // Threshold for grouping similar unknown faces
   maxFaces: number; // Maximum number of faces to detect
+  enablePreprocessing?: boolean; // Enable image preprocessing for better quality
 }
 
 const DEFAULT_CONFIG: RecognitionConfig = {
-  detectionMinConfidence: 0.5,
-  matchThreshold: 0.6,
+  detectionMinConfidence: 0.65, // Increased from 0.5 for better quality
+  matchThreshold: 0.55, // Decreased from 0.6 for better matching
   unknownThreshold: 0.4,
   maxFaces: 10,
+  enablePreprocessing: true, // Enable by default
 };
 
 /**
  * Recognize faces in a video frame or image
  * Detects faces and matches them against known people in the database
- * 
+ *
  * @param input - HTMLVideoElement, HTMLCanvasElement, or HTMLImageElement
  * @param config - Recognition configuration
  * @returns Array of recognition results
@@ -59,8 +62,14 @@ export async function recognizeFaces(
 ): Promise<RecognitionResult[]> {
   const fullConfig = { ...DEFAULT_CONFIG, ...config };
 
+  // Preprocess input if enabled and it's a video element
+  const processedInput =
+    fullConfig.enablePreprocessing && input instanceof HTMLVideoElement
+      ? preprocessAuto(input)
+      : input;
+
   // Detect faces in the input
-  const detectedFaces = await detectFaces(input, {
+  const detectedFaces = await detectFaces(processedInput, {
     minConfidence: fullConfig.detectionMinConfidence,
     maxFaces: fullConfig.maxFaces,
   });
@@ -110,7 +119,7 @@ export async function recognizeFaces(
 /**
  * Process unknown faces and add them to pending unknowns
  * Groups similar unknown faces together
- * 
+ *
  * @param input - Source video/canvas element
  * @param unknownFaces - Array of unknown detection results
  */
@@ -143,7 +152,7 @@ export async function processUnknownFaces(
 /**
  * Recognize faces and automatically process unknowns
  * This is the main function to use in the camera loop
- * 
+ *
  * @param input - Video element or canvas
  * @param config - Recognition configuration
  * @returns Recognition results
@@ -204,4 +213,3 @@ export function formatRecognitionResult(result: RecognitionResult): string {
   const confidencePercent = (result.confidence * 100).toFixed(0);
   return `${result.person!.name} (${confidencePercent}%)`;
 }
-

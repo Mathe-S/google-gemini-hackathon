@@ -5,6 +5,8 @@
 
 import { detectFaces, extractFaceImage } from "./face-detection";
 import { addOrUpdatePerson } from "./face-database";
+import { checkFaceQuality, checkLighting } from "./face-quality-check";
+import { preprocessAuto } from "./image-prepr";
 
 export interface CaptureProgress {
   current: number;
@@ -21,8 +23,8 @@ export interface CaptureResult {
   wasUpdated?: boolean; // true if existing person was updated, false if new person was created
 }
 
-const DEFAULT_CAPTURE_COUNT = 5;
-const CAPTURE_INTERVAL_MS = 600; // Time between captures
+const DEFAULT_CAPTURE_COUNT = 5; // Increased from 5 for better quality
+const CAPTURE_INTERVAL_MS = 700; // Increased from 600ms for better variety
 
 /**
  * Capture multiple face samples from video for a person
@@ -40,13 +42,17 @@ export async function capturePersonSamples(
     captureCount?: number;
     intervalMs?: number;
     minConfidence?: number;
+    minQualityScore?: number;
+    enablePreprocessing?: boolean;
   } = {},
   onProgress?: (progress: CaptureProgress) => void,
 ): Promise<CaptureResult> {
   const {
     captureCount = DEFAULT_CAPTURE_COUNT,
     intervalMs = CAPTURE_INTERVAL_MS,
-    minConfidence = 0.6,
+    minConfidence = 0.65,
+    minQualityScore = 60,
+    enablePreprocessing = true,
   } = options;
 
   const capturedDescriptors: Float32Array[] = [];
@@ -101,10 +107,15 @@ export async function capturePersonSamples(
         };
       }
 
+      // Preprocess frame if enabled
+      const inputElement = enablePreprocessing
+        ? preprocessAuto(videoElement)
+        : videoElement;
+
       // Detect faces in current frame
       let faces;
       try {
-        faces = await detectFaces(videoElement, {
+        faces = await detectFaces(inputElement, {
           minConfidence,
           maxFaces: 1, // Only capture the primary face
         });
@@ -157,7 +168,46 @@ export async function capturePersonSamples(
 
       const face = faces[0]!;
 
-      // Extract face image
+      // Check face quality
+      const quality = checkFaceQuality(face, videoElement);
+      const lighting = checkLighting(videoElement, face);
+
+      console.log(
+        `[Auto-Capture] Quality check: score=${quality.score}, issues=${quality.issues.length}`,
+      );
+
+      // Validate quality
+      if (!quality.isGoodQuality || quality.score < minQualityScore) {
+        console.warn(
+          `[Auto-Capture] Poor quality (score: ${quality.score}): ${quality.issues.join(", ")}`,
+        );
+
+        // Report the most important issue
+        const primaryIssue = quality.issues[0] ?? "Quality below threshold";
+        reportProgress(capturedDescriptors.length, "capturing", primaryIssue);
+
+        // Retry this capture
+        i--;
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        continue;
+      }
+
+      // Check lighting
+      if (!lighting.adequate) {
+        console.warn(`[Auto-Capture] Poor lighting: ${lighting.message}`);
+        reportProgress(
+          capturedDescriptors.length,
+          "capturing",
+          lighting.message,
+        );
+
+        // Retry this capture
+        i--;
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        continue;
+      }
+
+      // Extract face image from original video (not preprocessed)
       const faceImage = extractFaceImage(videoElement, face.bbox, 0.2);
 
       // Store descriptor and image
@@ -165,11 +215,13 @@ export async function capturePersonSamples(
       capturedImages.push(faceImage);
 
       console.log(
-        `[Auto-Capture] ✓ Captured sample ${capturedDescriptors.length}/${captureCount}`,
+        `[Auto-Capture] ✓ Captured sample ${capturedDescriptors.length}/${captureCount} (quality: ${quality.score})`,
       );
 
-      // Report actual progress
-      reportProgress(capturedDescriptors.length, "capturing");
+      // Report actual progress with success message
+      const successMessage =
+        quality.score >= 80 ? "Excellent quality!" : "Good quality";
+      reportProgress(capturedDescriptors.length, "capturing", successMessage);
     }
 
     // All samples captured successfully

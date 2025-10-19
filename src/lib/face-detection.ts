@@ -650,17 +650,18 @@ export function drawPersonInfoCards(
     ctx.font =
       "bold 20px -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif";
     ctx.fillStyle = "#ffffff";
-    ctx.fillText(personInfo.name, cardX + cardPadding, cardY + 28);
+    const nameMetrics = ctx.measureText(personInfo.name);
+    ctx.fillText(personInfo.name, cardX + cardPadding, cardY + 32);
 
-    // Draw confidence badge
+    // Draw confidence badge next to name
     const confidenceText = `${(personInfo.confidence * 100).toFixed(0)}%`;
     ctx.font =
       "600 14px -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif";
     const badgeMetrics = ctx.measureText(confidenceText);
     const badgeWidth = badgeMetrics.width + 16;
     const badgeHeight = 22;
-    const badgeX = cardX + cardPadding;
-    const badgeY = cardY + 38;
+    const badgeX = cardX + cardPadding + nameMetrics.width + 10; // Position next to name
+    const badgeY = cardY + 18; // Align with name vertically
 
     // Badge background
     ctx.fillStyle = colors.badge;

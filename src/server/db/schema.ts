@@ -96,3 +96,34 @@ export const notes = createTable(
     index("note_type_idx").on(t.noteType),
   ],
 );
+
+export const people = createTable(
+  "person",
+  (d) => ({
+    id: d.varchar({ length: 256 }).primaryKey(),
+    userId: d.varchar({ length: 256 }).notNull(), // Owner of this person record (Clerk user ID)
+    name: d.varchar({ length: 256 }).notNull(),
+    faceDescriptors: d.jsonb().notNull(), // Array of face embeddings (number[][])
+    dateAdded: d
+      .timestamp({ withTimezone: true })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    lastSeen: d.timestamp({ withTimezone: true }),
+    // Additional optional information
+    email: d.varchar({ length: 256 }),
+    phone: d.varchar({ length: 50 }),
+    role: d.varchar({ length: 256 }),
+    company: d.varchar({ length: 256 }),
+    notes: d.text(),
+    createdAt: d
+      .timestamp({ withTimezone: true })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
+  }),
+  (t) => [
+    index("person_user_id_idx").on(t.userId),
+    index("person_name_idx").on(t.name),
+    index("person_date_added_idx").on(t.dateAdded),
+  ],
+);

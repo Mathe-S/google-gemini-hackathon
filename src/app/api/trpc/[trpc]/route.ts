@@ -20,7 +20,7 @@ const createContext = async (req: NextRequest) => {
       if (rawBody) {
         rawBodyJson = JSON.parse(rawBody);
       }
-    } catch (error) {
+    } catch {
       // Ignore parse errors - not all requests are JSON
     }
   }
@@ -47,8 +47,8 @@ const handler = async (req: NextRequest) => {
       console.log("\nRaw Body:");
       console.log(rawBody || "(empty)");
       console.log("=".repeat(80));
-    } catch (error) {
-      console.error("Failed to read raw request body:", error);
+    } catch (err) {
+      console.error("Failed to read raw request body:", err);
     }
   }
 
@@ -81,7 +81,10 @@ const handler = async (req: NextRequest) => {
             }
 
             // Log Zod validation errors if present
-            if (error.cause instanceof Error && error.cause.name === "ZodError") {
+            if (
+              error.cause instanceof Error &&
+              error.cause.name === "ZodError"
+            ) {
               console.error("\nValidation Errors:");
               try {
                 console.error(JSON.stringify(error.cause, null, 2));
@@ -103,7 +106,9 @@ const handler = async (req: NextRequest) => {
             }
 
             console.error("=".repeat(80));
-            console.error("💡 Note: Raw HTTP body was logged above (if POST request)");
+            console.error(
+              "💡 Note: Raw HTTP body was logged above (if POST request)",
+            );
             console.error("=".repeat(80));
           }
         : undefined,
