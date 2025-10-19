@@ -25,7 +25,7 @@ import { db } from "~/server/db";
  *
  * @see https://trpc.io/docs/server/context
  */
-export const createTRPCContext = async (opts: { headers: Headers }) => {
+export const createTRPCContext = async (opts: { headers: Headers; rawBody?: unknown }) => {
   const authData = await auth();
 
   return {
@@ -46,6 +46,18 @@ export const createTRPCContext = async (opts: { headers: Headers }) => {
 const t = initTRPC.context<typeof createTRPCContext>().create({
   transformer: superjson,
   errorFormatter({ shape, error }) {
+    // Enhanced error logging in development
+    if (process.env.NODE_ENV === "development" && error.cause instanceof ZodError) {
+      console.error("=".repeat(80));
+      console.error("🔍 Zod Validation Error in Error Formatter");
+      console.error("=".repeat(80));
+      console.error("\nValidation Errors:");
+      console.error(JSON.stringify(error.cause.format(), null, 2));
+      console.error("\nFlattened Errors:");
+      console.error(JSON.stringify(error.cause.flatten(), null, 2));
+      console.error("=".repeat(80));
+    }
+
     return {
       ...shape,
       data: {
@@ -79,6 +91,38 @@ export const createCallerFactory = t.createCallerFactory;
 export const createTRPCRouter = t.router;
 
 /**
+ * Middleware for logging incoming requests in development
+ */
+const loggingMiddleware = t.middleware(async ({ next, path, type, ctx }) => {
+  if (process.env.NODE_ENV === "development") {
+    console.log("=".repeat(80));
+    console.log(`📝 tRPC Request: ${type.toUpperCase()} ${path}`);
+    console.log("=".repeat(80));
+    console.log(`Timestamp: ${new Date().toISOString()}`);
+
+    // Log raw body if present (from webhook direct POST)
+    if (ctx.rawBody !== undefined) {
+      console.log("\nRaw Body from webhook:");
+      try {
+        const sanitized = JSON.stringify(ctx.rawBody, null, 2);
+        // Avoid logging sensitive data (basic sanitization)
+        const shouldLog = !path.includes("auth") && !path.includes("password");
+        if (shouldLog) {
+          console.log(sanitized);
+        } else {
+          console.log("[Input hidden - sensitive endpoint]");
+        }
+      } catch {
+        console.log(String(ctx.rawBody));
+      }
+    }
+    console.log("=".repeat(80));
+  }
+
+  return next();
+});
+
+/**
  * Middleware for timing procedure execution and adding an artificial delay in development.
  *
  * You can remove this if you don't like it, but it can help catch unwanted waterfalls by simulating
@@ -108,7 +152,9 @@ const timingMiddleware = t.middleware(async ({ next, path }) => {
  * guarantee that a user querying is authorized, but you can still access user session data if they
  * are logged in.
  */
-export const publicProcedure = t.procedure.use(timingMiddleware);
+export const publicProcedure = t.procedure
+  .use(loggingMiddleware)
+  .use(timingMiddleware);
 
 /**
  * Protected (authenticated) procedure
@@ -119,6 +165,7 @@ export const publicProcedure = t.procedure.use(timingMiddleware);
  * @see https://trpc.io/docs/procedures
  */
 export const protectedProcedure = t.procedure
+  .use(loggingMiddleware)
   .use(timingMiddleware)
   .use(async ({ ctx, next }) => {
     if (!ctx.userId) {

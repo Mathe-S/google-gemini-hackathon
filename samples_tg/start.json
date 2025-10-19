@@ -1,33 +1,31 @@
-[
-  {
-    "update_id": 442894152,
-    "message": {
-      "message_id": 1,
-      "from": {
-        "id": 2906328,
-        "is_bot": false,
-        "first_name": "Oleg",
-        "last_name": "Kudrenko",
-        "username": "kuzyakiev",
-        "language_code": "en",
-        "is_premium": true
-      },
-      "chat": {
-        "id": 2906328,
-        "first_name": "Oleg",
-        "last_name": "Kudrenko",
-        "username": "kuzyakiev",
-        "type": "private"
-      },
-      "date": 1760825907,
-      "text": "/start",
-      "entities": [
-        {
-          "offset": 0,
-          "length": 6,
-          "type": "bot_command"
-        }
-      ]
-    }
+{
+  "update_id": 442894152,
+  "message": {
+    "message_id": 1,
+    "from": {
+      "id": 2906328,
+      "is_bot": false,
+      "first_name": "Oleg",
+      "last_name": "Kudrenko",
+      "username": "kuzyakiev",
+      "language_code": "en",
+      "is_premium": true
+    },
+    "chat": {
+      "id": 2906328,
+      "first_name": "Oleg",
+      "last_name": "Kudrenko",
+      "username": "kuzyakiev",
+      "type": "private"
+    },
+    "date": 1760825907,
+    "text": "/start",
+    "entities": [
+      {
+        "offset": 0,
+        "length": 6,
+        "type": "bot_command"
+      }
+    ]
   }
-]
+}

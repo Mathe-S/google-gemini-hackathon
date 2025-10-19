@@ -71,6 +71,14 @@ const telegramDocumentSchema = z.object({
   file_size: z.number().optional(),
 });
 
+const telegramLinkPreviewOptionsSchema = z.object({
+  is_disabled: z.boolean(),
+  url: z.string().optional(),
+  prefer_small_media: z.boolean().optional(),
+  prefer_large_media: z.boolean().optional(),
+  show_above_text: z.boolean().optional(),
+});
+
 const telegramMessageSchema = z.object({
   message_id: z.number(),
   from: telegramUserSchema,
@@ -86,6 +94,7 @@ const telegramMessageSchema = z.object({
     length: z.number(),
     type: z.string(),
   })).optional(),
+  link_preview_options: telegramLinkPreviewOptionsSchema.optional(),
 });
 
 const telegramUpdateSchema = z.object({
@@ -93,7 +102,17 @@ const telegramUpdateSchema = z.object({
   message: telegramMessageSchema,
 });
 
-const telegramWebhookSchema = z.array(telegramUpdateSchema);
+// Accept both single update object and undefined (for direct webhook calls)
+// When webhooks POST directly to tRPC endpoint, the input may be undefined
+// because tRPC expects its own protocol format
+const telegramWebhookSchema = z.preprocess(
+  (val) => {
+    // For direct webhook calls, val will be undefined
+    // We'll handle this by making input optional and checking context
+    return val;
+  },
+  telegramUpdateSchema.optional()
+);
 
 export const telegramRouter = createTRPCRouter({
   /**
@@ -101,21 +120,75 @@ export const telegramRouter = createTRPCRouter({
    */
   processMessage: publicProcedure
     .input(telegramWebhookSchema)
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
+      // When webhooks POST directly, input will be undefined
+      // We need to get the raw request body from context
+      let telegramUpdate: TelegramUpdate | undefined;
+      
+      if (input) {
+        // Normal tRPC client call with proper input
+        telegramUpdate = input as unknown as TelegramUpdate;
+      } else if (ctx.rawBody) {
+        // Direct webhook POST - use rawBody from context
+        // Validate it matches the Telegram update structure
+        try {
+          const parsed = telegramUpdateSchema.optional().parse(ctx.rawBody);
+          if (parsed) {
+            telegramUpdate = parsed as unknown as TelegramUpdate;
+          }
+        } catch (error) {
+          throw new Error(`Failed to parse webhook payload: ${error instanceof Error ? error.message : 'Unknown error'}`);
+        }
+      }
+
+      if (!telegramUpdate) {
+        throw new Error('No Telegram update data received. Please send a valid Telegram update object.');
+      }
+
+      // Log incoming request in development
+      if (process.env.NODE_ENV === "development") {
+        console.log("=".repeat(80));
+        console.log("📥 Telegram Webhook Request Received");
+        console.log("=".repeat(80));
+        console.log("\nParsed Update:");
+        console.log(JSON.stringify(telegramUpdate, null, 2));
+        console.log("=".repeat(80));
+      }
+
       const results = [];
 
-      for (const update of input) {
-        try {
-          const result = await processUpdate(update as unknown as TelegramUpdate);
-          results.push(result);
-        } catch (error) {
-          console.error("Error processing Telegram update:", error);
-          results.push({
-            success: false,
-            updateId: update.update_id,
-            error: error instanceof Error ? error.message : "Unknown error",
-          });
+      try {
+        const result = await processUpdate(telegramUpdate);
+        results.push(result);
+      } catch (error) {
+        console.error("=".repeat(80));
+        console.error(`❌ Error processing Telegram update ${telegramUpdate.update_id}`);
+        console.error("=".repeat(80));
+
+        // Log the input that caused the error
+        console.error("\nFailed Input Data:");
+        console.error(JSON.stringify(telegramUpdate, null, 2));
+
+        // Log error details with stack trace
+        console.error("\nError Details:");
+        if (error instanceof Error) {
+          console.error(`Message: ${error.message}`);
+          console.error(`Name: ${error.name}`);
+          // if (error.stack) {
+          //   console.error("\nStack Trace:");
+          //   console.error(error.stack);
+          // }
+        } else {
+          console.error(String(error));
         }
+
+        console.error("=".repeat(80));
+
+        results.push({
+          success: false,
+          updateId: telegramUpdate.update_id,
+          error: error instanceof Error ? error.message : "Unknown error",
+        });
       }
 
       return {
