@@ -1,9 +1,18 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PanelHeader } from "./PanelHeader";
-import { MessageSquare } from "lucide-react";
+import { MessageSquare, Languages, X } from "lucide-react";
 import { formatTime } from "~/lib/utils/formatting";
+import { useTranslation } from "~/hooks/useTranslation";
+import { Button } from "~/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "~/components/ui/select";
 
 export interface TranscriptMessage {
   userId: string;
@@ -11,6 +20,7 @@ export interface TranscriptMessage {
   timestamp: number;
   isLocal: boolean;
   isFinal?: boolean;
+  translatedText?: string;
 }
 
 interface TranscriptPanelProps {
@@ -21,6 +31,21 @@ interface TranscriptPanelProps {
   remoteUserId?: string;
 }
 
+// Language options for translation
+const LANGUAGES = [
+  { code: "es", name: "Spanish" },
+  { code: "fr", name: "French" },
+  { code: "de", name: "German" },
+  { code: "it", name: "Italian" },
+  { code: "pt", name: "Portuguese" },
+  { code: "ru", name: "Russian" },
+  { code: "ja", name: "Japanese" },
+  { code: "ko", name: "Korean" },
+  { code: "zh", name: "Chinese" },
+  { code: "ar", name: "Arabic" },
+  { code: "hi", name: "Hindi" },
+];
+
 export function TranscriptPanel({
   messages,
   isMinimized,
@@ -29,6 +54,14 @@ export function TranscriptPanel({
   remoteUserId = "Other",
 }: TranscriptPanelProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [showTranslation, setShowTranslation] = useState(false);
+  const [targetLanguage, setTargetLanguage] = useState("es");
+  const [translatedMessages, setTranslatedMessages] = useState<Map<number, string>>(new Map());
+  
+  const { translate, isTranslating, isAvailable, error: translationError } = useTranslation({
+    sourceLanguage: "en",
+    targetLanguage,
+  });
 
   // Group consecutive messages from same speaker into paragraphs
   // Include both final and non-final (live) messages in the same bubble
@@ -70,6 +103,31 @@ export function TranscriptPanel({
     }
   }, [messages, isMinimized]);
 
+  // Handle translation of all messages
+  const handleTranslateAll = async () => {
+    if (!showTranslation) {
+      setShowTranslation(true);
+      const newTranslations = new Map<number, string>();
+      
+      for (let i = 0; i < groupedMessages.length; i++) {
+        const msg = groupedMessages[i]!;
+        if (!translatedMessages.has(i)) {
+          const translated = await translate(msg.text);
+          newTranslations.set(i, translated);
+        }
+      }
+      
+      setTranslatedMessages(new Map([...translatedMessages, ...newTranslations]));
+    } else {
+      setShowTranslation(false);
+    }
+  };
+
+  // Clear translations when language changes
+  useEffect(() => {
+    setTranslatedMessages(new Map());
+  }, [targetLanguage]);
+
   if (isMinimized) {
     return (
       <div className="border-b border-gray-200 bg-white">
@@ -91,6 +149,51 @@ export function TranscriptPanel({
         isMinimized={isMinimized}
         onToggleMinimize={onToggleMinimize}
       />
+      
+      {/* Translation Controls */}
+      <div className="border-b border-gray-200 bg-gray-50 p-2">
+        <div className="flex items-center gap-2">
+          <Select value={targetLanguage} onValueChange={setTargetLanguage}>
+            <SelectTrigger className="h-8 w-32 text-xs">
+              <SelectValue placeholder="Language" />
+            </SelectTrigger>
+            <SelectContent>
+              {LANGUAGES.map((lang) => (
+                <SelectItem key={lang.code} value={lang.code} className="text-xs">
+                  {lang.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          
+          <Button
+            size="sm"
+            variant={showTranslation ? "default" : "outline"}
+            onClick={handleTranslateAll}
+            disabled={!isAvailable || groupedMessages.length === 0}
+            className="h-8 text-xs"
+          >
+            <Languages className="mr-1 h-3 w-3" />
+            {showTranslation ? "Hide Translation" : "Translate"}
+          </Button>
+          
+          {isTranslating && (
+            <span className="text-xs text-gray-500">Translating...</span>
+          )}
+        </div>
+        
+        {translationError && (
+          <div className="mt-1 text-xs text-red-600">
+            {translationError}
+          </div>
+        )}
+        
+        {!isAvailable && (
+          <div className="mt-1 text-xs text-amber-600">
+            Translation API not available. Use Chrome/Arc browser with translation enabled.
+          </div>
+        )}
+      </div>
       <div
         ref={scrollRef}
         className="flex-1 overflow-y-auto p-4 space-y-3"
@@ -132,6 +235,21 @@ export function TranscriptPanel({
                     </span>
                   )}
                 </p>
+                
+                {/* Translated text */}
+                {showTranslation && translatedMessages.has(idx) && (
+                  <div className="mt-2 border-t border-gray-200 pt-2">
+                    <div className="flex items-center gap-1 mb-1">
+                      <Languages className="h-3 w-3 text-purple-600" />
+                      <span className="text-xs font-medium text-purple-600">
+                        {LANGUAGES.find(l => l.code === targetLanguage)?.name}
+                      </span>
+                    </div>
+                    <p className="whitespace-pre-wrap text-sm leading-relaxed text-purple-900 italic">
+                      {translatedMessages.get(idx)}
+                    </p>
+                  </div>
+                )}
               </div>
             );
           })
