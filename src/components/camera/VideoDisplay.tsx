@@ -1,21 +1,27 @@
 import { Button } from "~/components/ui/button";
 import { type RefObject } from "react";
+import { type RecognitionSettings } from "~/lib/settings";
 
 interface VideoDisplayProps {
-  videoRef: RefObject<HTMLVideoElement | null>;
-  canvasRef: RefObject<HTMLCanvasElement | null>;
+  localVideoRef: RefObject<HTMLVideoElement | null>;
+  localCanvasRef: RefObject<HTMLCanvasElement | null>;
+  remoteVideoRef: RefObject<HTMLVideoElement | null>;
+  remoteCanvasRef: RefObject<HTMLCanvasElement | null>;
+  isInCall: boolean;
+  hasRemoteStream: boolean;
   isCameraActive: boolean;
   isCameraStarting: boolean;
   isModelsLoading: boolean;
-  isDetecting: boolean;
-  showOverlay: boolean;
-  recognitionEnabled: boolean;
-  onToggleRecognition: () => void;
-  label: string;
-  error?: string | null;
+  localRecognitionEnabled: boolean;
+  onToggleLocalRecognition: () => void;
+  remoteRecognitionEnabled: boolean;
+  onToggleRemoteRecognition: () => void;
+  settings: RecognitionSettings;
+  localIsDetecting: boolean;
+  remoteIsDetecting: boolean;
 }
 
-export function VideoDisplay({
+function SingleVideoDisplay({
   videoRef,
   canvasRef,
   isCameraActive,
@@ -26,11 +32,21 @@ export function VideoDisplay({
   recognitionEnabled,
   onToggleRecognition,
   label,
-  error,
-}: VideoDisplayProps) {
+}: {
+  videoRef: RefObject<HTMLVideoElement | null>;
+  canvasRef: RefObject<HTMLCanvasElement | null>;
+  isCameraActive: boolean;
+  isCameraStarting: boolean;
+  isModelsLoading: boolean;
+  isDetecting: boolean;
+  showOverlay: boolean;
+  recognitionEnabled: boolean;
+  onToggleRecognition: () => void;
+  label: string;
+}) {
   const handleVideoClick = () => {
     // Allow manual play if autoplay was blocked
-    if (videoRef.current && videoRef.current.paused) {
+    if (videoRef.current?.paused) {
       videoRef.current.play().catch((err) => {
         console.error("Error playing video:", err);
       });
@@ -58,7 +74,7 @@ export function VideoDisplay({
           className="pointer-events-none absolute top-0 left-0 h-full w-full"
         />
       )}
-      {!isCameraActive && !error && (isCameraStarting || isModelsLoading) && (
+      {!isCameraActive && (isCameraStarting || isModelsLoading) && (
         <div className="absolute inset-0 flex items-center justify-center text-white">
           <p>{isModelsLoading ? "Loading models..." : "Loading camera..."}</p>
         </div>
@@ -84,6 +100,61 @@ export function VideoDisplay({
           {recognitionEnabled ? "🔍 On" : "🔍 Off"}
         </Button>
       </div>
+    </div>
+  );
+}
+
+export function VideoDisplay({
+  localVideoRef,
+  localCanvasRef,
+  remoteVideoRef,
+  remoteCanvasRef,
+  isInCall,
+  hasRemoteStream,
+  isCameraActive,
+  isCameraStarting,
+  isModelsLoading,
+  localRecognitionEnabled,
+  onToggleLocalRecognition,
+  remoteRecognitionEnabled,
+  onToggleRemoteRecognition,
+  settings,
+  localIsDetecting,
+  remoteIsDetecting,
+}: VideoDisplayProps) {
+  return (
+    <div
+      className={`grid gap-4 ${isInCall && hasRemoteStream ? "grid-cols-2" : "grid-cols-1"}`}
+    >
+      {/* Local Video */}
+      <SingleVideoDisplay
+        videoRef={localVideoRef}
+        canvasRef={localCanvasRef}
+        isCameraActive={isCameraActive}
+        isCameraStarting={isCameraStarting}
+        isModelsLoading={isModelsLoading}
+        isDetecting={localIsDetecting}
+        showOverlay={settings.showOverlay}
+        recognitionEnabled={localRecognitionEnabled}
+        onToggleRecognition={onToggleLocalRecognition}
+        label="You"
+      />
+
+      {/* Remote Video */}
+      {isInCall && hasRemoteStream && (
+        <SingleVideoDisplay
+          videoRef={remoteVideoRef}
+          canvasRef={remoteCanvasRef}
+          isCameraActive={hasRemoteStream}
+          isCameraStarting={false}
+          isModelsLoading={false}
+          isDetecting={remoteIsDetecting}
+          showOverlay={settings.showOverlay}
+          recognitionEnabled={remoteRecognitionEnabled}
+          onToggleRecognition={onToggleRemoteRecognition}
+          label="Remote"
+        />
+      )}
     </div>
   );
 }

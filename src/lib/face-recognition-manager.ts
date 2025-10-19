@@ -43,7 +43,7 @@ export interface RecognitionConfig {
 const DEFAULT_CONFIG: RecognitionConfig = {
   detectionMinConfidence: 0.65, // Increased from 0.5 for better quality
   matchThreshold: 0.55, // Decreased from 0.6 for better matching
-  unknownThreshold: 0.4,
+  unknownThreshold: 0.35, // Stricter threshold to reduce duplicates (lower = stricter)
   maxFaces: 10,
   enablePreprocessing: true, // Enable by default
 };

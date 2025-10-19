@@ -47,11 +47,17 @@ export function PreMeetingBriefModal({
   const [additionalContext, setAdditionalContext] = useState<string>("");
   const [isParsing, setIsParsing] = useState(false);
   const [hasAutoParsed, setHasAutoParsed] = useState(false);
+  const [isMeetingLoading, setIsMeetingLoading] = useState(false);
 
   // Auto-parse transcript when recording stops
   useEffect(() => {
     const autoParse = async () => {
-      if (!isRecording && liveTranscript.trim().length > 20 && !hasAutoParsed && onParseTranscript) {
+      if (
+        !isRecording &&
+        liveTranscript.trim().length > 20 &&
+        !hasAutoParsed &&
+        onParseTranscript
+      ) {
         setIsParsing(true);
         try {
           const parsed = await onParseTranscript(liveTranscript);
@@ -75,16 +81,23 @@ export function PreMeetingBriefModal({
   if (!isOpen) return null;
 
   const handleComplete = () => {
+    setIsMeetingLoading(true);
     const briefData: PreMeetingBriefData = {
       objectives: objectives || liveTranscript,
-      participants: participants.split(",").map((p) => p.trim()).filter(Boolean),
+      participants: participants
+        .split(",")
+        .map((p) => p.trim())
+        .filter(Boolean),
       additionalContext,
       transcribedInput: liveTranscript,
     };
     onComplete(briefData);
   };
 
-  const canProceed = liveTranscript.trim().length > 0 || objectives.trim().length > 0 || additionalContext.trim().length > 0;
+  const canProceed =
+    liveTranscript.trim().length > 0 ||
+    objectives.trim().length > 0 ||
+    additionalContext.trim().length > 0;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-gradient-to-br from-blue-50 via-white to-purple-50">
@@ -92,7 +105,7 @@ export function PreMeetingBriefModal({
         {/* Skip button - top right corner */}
         <button
           onClick={onClose}
-          className="absolute right-4 top-4 flex items-center gap-1 rounded-md px-3 py-1.5 text-sm text-gray-500 hover:bg-gray-100 hover:text-gray-700"
+          className="absolute top-4 right-4 flex items-center gap-1 rounded-md px-3 py-1.5 text-sm text-gray-500 hover:bg-gray-100 hover:text-gray-700"
         >
           Skip
           <X className="h-4 w-4" />
@@ -100,9 +113,12 @@ export function PreMeetingBriefModal({
 
         {/* Header */}
         <div className="mb-6">
-          <h2 className="text-2xl font-bold text-gray-900">Pre-Meeting Brief</h2>
+          <h2 className="text-2xl font-bold text-gray-900">
+            Pre-Meeting Brief
+          </h2>
           <p className="mt-2 text-sm text-gray-600">
-            Speak naturally about your meeting - AI will extract objectives, participants, and context
+            Speak naturally about your meeting - AI will extract objectives,
+            participants, and context
           </p>
         </div>
 
@@ -168,7 +184,9 @@ export function PreMeetingBriefModal({
                   Speak naturally about your meeting...
                   <br />
                   <br />
-                  Example: "I'm meeting with Sarah Johnson to discuss the Q4 budget. I need to ask about her team size and make sure we cover the timeline for the holiday campaign."
+                  Example: "I'm meeting with Sarah Johnson to discuss the Q4
+                  budget. I need to ask about her team size and make sure we
+                  cover the timeline for the holiday campaign."
                 </span>
               )}
             </div>
@@ -188,20 +206,26 @@ export function PreMeetingBriefModal({
         {/* Objectives Input - Auto-filled from transcript */}
         <div className="mb-4">
           <label className="mb-2 block text-sm font-medium text-gray-700">
-            🎯 Meeting Objectives {hasAutoParsed && <span className="text-xs text-green-600">(auto-filled)</span>}
+            🎯 Meeting Objectives{" "}
+            {hasAutoParsed && (
+              <span className="text-xs text-green-600">(auto-filled)</span>
+            )}
           </label>
           <textarea
             placeholder="What do you want to accomplish in this meeting?"
             value={objectives}
             onChange={(e) => setObjectives(e.target.value)}
-            className="min-h-[80px] w-full rounded-md border border-gray-300 p-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            className="min-h-[80px] w-full rounded-md border border-gray-300 p-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
           />
         </div>
 
         {/* Participants Input - Auto-filled from transcript */}
         <div className="mb-4">
           <label className="mb-2 block text-sm font-medium text-gray-700">
-            👥 Participants {hasAutoParsed && <span className="text-xs text-green-600">(auto-filled)</span>}
+            👥 Participants{" "}
+            {hasAutoParsed && (
+              <span className="text-xs text-green-600">(auto-filled)</span>
+            )}
           </label>
           <Input
             type="text"
@@ -218,37 +242,41 @@ export function PreMeetingBriefModal({
         {/* Additional Context - Auto-filled from transcript */}
         <div className="mb-6">
           <label className="mb-2 block text-sm font-medium text-gray-700">
-            📝 Additional Context {hasAutoParsed && <span className="text-xs text-green-600">(auto-filled)</span>}
+            📝 Additional Context{" "}
+            {hasAutoParsed && (
+              <span className="text-xs text-green-600">(auto-filled)</span>
+            )}
           </label>
           <textarea
             placeholder="Any other relevant information..."
             value={additionalContext}
             onChange={(e) => setAdditionalContext(e.target.value)}
-            className="min-h-[60px] w-full rounded-md border border-gray-300 p-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            className="min-h-[60px] w-full rounded-md border border-gray-300 p-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
           />
         </div>
 
         {/* Action Buttons */}
         <div className="flex gap-3">
-          <Button
-            onClick={onClose}
-            variant="outline"
-            className="flex-1"
-          >
+          <Button onClick={onClose} variant="outline" className="flex-1">
             Skip Brief
           </Button>
           <Button
             onClick={handleComplete}
             disabled={!canProceed}
-            className="flex-1 bg-blue-600 hover:bg-blue-700"
+            className="flex-1 bg-blue-600 text-white hover:cursor-pointer hover:bg-blue-700"
           >
-            Start Meeting →
+            {isMeetingLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              "Start Meeting →"
+            )}
           </Button>
         </div>
 
         {/* Help text */}
         <p className="mt-4 text-center text-xs text-gray-500">
-          💡 The AI will use this information to provide contextual insights during your call
+          💡 The AI will use this information to provide contextual insights
+          during your call
         </p>
       </Card>
     </div>

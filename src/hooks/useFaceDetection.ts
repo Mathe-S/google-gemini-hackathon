@@ -23,6 +23,7 @@ interface UseFaceDetectionOptions {
     peopleCount: number;
     pendingUnknownsCount: number;
   }) => void;
+  onUnknownDetected?: () => void; // Callback when new unknown is detected
 }
 
 export function useFaceDetection({
@@ -32,6 +33,7 @@ export function useFaceDetection({
   enabled,
   isActive,
   onStatsUpdate,
+  onUnknownDetected,
 }: UseFaceDetectionOptions) {
   const [isDetecting, setIsDetecting] = useState(false);
   const [recognitionResults, setRecognitionResults] = useState<
@@ -58,13 +60,24 @@ export function useFaceDetection({
         enablePreprocessing: true,
       });
 
+      // Check if there are unknown faces
+      const hasUnknowns = results.some((r) => r.isUnknown);
+      const prevUnknownCount = recognitionResults.filter(
+        (r) => r.isUnknown,
+      ).length;
+      const newUnknownCount = results.filter((r) => r.isUnknown).length;
+
       setRecognitionResults(results);
 
-      // Update database stats periodically
-      if (Math.random() < 0.1) {
-        // 10% of the time
+      // Update database stats and notify if unknowns detected
+      if (hasUnknowns || Math.random() < 0.1) {
         const stats = await getDatabaseStats();
         onStatsUpdate?.(stats);
+
+        // If unknown count increased, notify to refresh queue
+        if (hasUnknowns && newUnknownCount > prevUnknownCount) {
+          onUnknownDetected?.();
+        }
       }
 
       // Draw overlay on canvas
@@ -95,7 +108,15 @@ export function useFaceDetection({
     } catch (err) {
       console.error("[FaceDetection] Error during detection:", err);
     }
-  }, [enabled, videoRef, canvasRef, settings, onStatsUpdate]);
+  }, [
+    enabled,
+    videoRef,
+    canvasRef,
+    settings,
+    onStatsUpdate,
+    onUnknownDetected,
+    recognitionResults,
+  ]);
 
   const startDetection = useCallback(() => {
     if (!enabled || !videoRef.current) {
