@@ -1,5 +1,7 @@
+"use client";
+
 import { Button } from "~/components/ui/button";
-import { type RefObject } from "react";
+import { type RefObject, useEffect, useState } from "react";
 import type { RecognitionSettings } from "~/lib/settings";
 
 interface VideoDisplayProps {
@@ -39,16 +41,37 @@ export function VideoDisplay({
   localIsDetecting,
   remoteIsDetecting,
 }: VideoDisplayProps) {
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
   const handleVideoClick = (videoRef: RefObject<HTMLVideoElement | null>) => {
-    if (videoRef.current && videoRef.current.paused) {
+    if (videoRef.current?.paused) {
       videoRef.current.play().catch((err) => {
         console.error("Error playing video:", err);
       });
     }
   };
 
+  // Prevent hydration mismatch by only rendering after mount
+  if (!isMounted) {
+    return (
+      <div className="grid grid-cols-1 gap-4">
+        <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-gray-900">
+          <div className="absolute inset-0 flex items-center justify-center text-white">
+            <p>Loading...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className={`grid gap-4 ${isInCall && hasRemoteStream ? "grid-cols-2" : "grid-cols-1"}`}>
+    <div
+      className={`grid gap-4 ${isInCall && hasRemoteStream ? "grid-cols-2" : "grid-cols-1"}`}
+    >
       {/* Local Video */}
       <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-gray-900">
         <video

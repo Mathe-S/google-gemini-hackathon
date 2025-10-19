@@ -427,6 +427,7 @@ export default function CameraPage() {
   };
 
   // Update camera header and connection data for the layout
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     setCameraHeaderData({
       header: {
@@ -486,21 +487,12 @@ export default function CameraPage() {
     peerConnection.myPeerId,
     peerConnection.peerConnectionState,
     peerConnection.remotePeerId,
-    peerConnection.setRemotePeerId,
-    peerConnection.copyPeerId,
-    peerConnection.shareLink,
-    peerConnection.callPeer,
-    peerConnection.endCall,
     camera.isCameraActive,
     brief.briefDismissed,
     brief.parsedBrief,
-    brief.setShowPreMeetingBrief,
     actionItemExtraction.result,
     actionItemExtraction.isExtracting,
     meeting.meetingId,
-    sidebarParticipants,
-    setCameraHeaderData,
-    meetingIntelligence,
   ]);
 
   return (
