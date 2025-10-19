@@ -23,6 +23,8 @@ export const users = createTable(
     lastName: d.varchar({ length: 256 }),
     imageUrl: d.text(),
     telegramId: d.bigint({ mode: "bigint" }).unique(),
+    telegramConnectionToken: d.varchar({ length: 16 }).unique(),
+    telegramConnectionTokenExpiry: d.timestamp({ withTimezone: true }),
     createdAt: d
       .timestamp({ withTimezone: true })
       .default(sql`CURRENT_TIMESTAMP`)
@@ -32,6 +34,7 @@ export const users = createTable(
   (t) => [
     index("email_idx").on(t.email),
     index("telegram_id_idx").on(t.telegramId),
+    index("telegram_connection_token_idx").on(t.telegramConnectionToken),
   ],
 );
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { eq, and, gt } from "drizzle-orm";
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 import {
   parseTelegramMessage,
@@ -10,14 +11,18 @@ import {
   type TelegramUpdate,
 } from "~/lib/telegram-utils";
 import {
-  findOrCreateUserByTelegramId,
+  findUserByTelegramId,
   getOrCreateDailyNote,
   appendToDailyNote,
   createMediaNote,
+  migrateNotesFromTelegramUser,
 } from "~/server/services/note-service";
-import { downloadTelegramFile } from "~/lib/telegram-api";
+import { downloadTelegramFile, sendTelegramMessage } from "~/lib/telegram-api";
 import { uploadFile, generateUniqueFilename } from "~/lib/google-cloud-storage";
 import { transcribeAudioWithRetry } from "~/lib/gemini-transcription";
+import { db } from "~/server/db";
+import { users } from "~/server/db/schema";
+import { env } from "~/env";
 import mime from "mime-types";
 
 // Zod schemas for Telegram webhook validation
@@ -201,16 +206,27 @@ export const telegramRouter = createTRPCRouter({
 });
 
 /**
+ * Check if a text message is a connection request
+ */
+function isConnectionRequest(text?: string): boolean {
+  if (!text) return false;
+  const connectionPattern = /^connect:([A-Z0-9]{8})$/i;
+  return connectionPattern.test(text);
+}
+
+/**
  * Process a single Telegram update
  */
 async function processUpdate(update: TelegramUpdate) {
-  const { type, telegramId, user, message } = parseTelegramMessage(update);
+  const { type, telegramId, message } = parseTelegramMessage(update);
 
-  // Ensure user exists in database
-  const dbUser = await findOrCreateUserByTelegramId(telegramId, user);
-  if (!dbUser) {
-    throw new Error("Failed to find or create user");
+  // Handle connection requests without requiring existing user
+  if (type === "text" && isConnectionRequest(message.text)) {
+    return await handleTextMessage(telegramId, message);
   }
+
+  // For all other message types, ensure user exists in database
+  await findUserByTelegramId(telegramId);
 
   // Handle different message types
   switch (type) {
@@ -236,11 +252,19 @@ async function processUpdate(update: TelegramUpdate) {
 }
 
 /**
- * Handle text messages - append to daily note
+ * Handle text messages - check for connection code or append to daily note
  */
 async function handleTextMessage(telegramId: bigint, message: { text?: string; date: number }) {
   if (!message.text) {
     throw new Error("Text message has no text content");
+  }
+
+  // Check if this is a connection request
+  if (isConnectionRequest(message.text)) {
+    const connectionPattern = /^connect:([A-Z0-9]{8})$/i;
+    const connectionMatch = connectionPattern.exec(message.text);
+    const code = connectionMatch![1]!.toUpperCase();
+    return await handleConnectionRequest(telegramId, code);
   }
 
   const messageDate = new Date(message.date * 1000);
@@ -270,6 +294,83 @@ async function handleTextMessage(telegramId: bigint, message: { text?: string; d
     path,
     name,
   };
+}
+
+/**
+ * Handle Telegram account connection request
+ */
+async function handleConnectionRequest(telegramId: bigint, code: string) {
+  try {
+    // Look up user by connection token
+    const user = await db.query.users.findFirst({
+      where: and(
+        eq(users.telegramConnectionToken, code),
+        gt(users.telegramConnectionTokenExpiry, new Date())
+      ),
+    });
+
+    if (!user) {
+      await sendTelegramMessage(
+        Number(telegramId),
+        "❌ Invalid or expired connection code. Please generate a new code from the website settings page."
+      );
+      return {
+        success: false,
+        type: "connection",
+        error: "Invalid or expired code",
+      };
+    }
+
+    // Check if this Telegram ID is already connected to another account
+    const existingConnection = await db.query.users.findFirst({
+      where: eq(users.telegramId, telegramId),
+    });
+
+    // Check if there's a conflict: existing connection exists and it's not the same user
+    if (existingConnection && existingConnection.id !== user.id) {
+      await sendTelegramMessage(
+        Number(telegramId),
+        "❌ This Telegram account is already connected to another user account. Please disconnect it first or use a different Telegram account."
+      );
+      return {
+        success: false,
+        type: "connection",
+        error: "Telegram ID already connected",
+      };
+    }
+
+    // Link the accounts
+    await db
+      .update(users)
+      .set({
+        telegramId,
+        telegramConnectionToken: null,
+        telegramConnectionTokenExpiry: null,
+      })
+      .where(eq(users.id, user.id));
+
+    await sendTelegramMessage(
+      Number(telegramId),
+      "✅ Success! Your Telegram account has been connected. You can now use all bot features with your authenticated account."
+    );
+
+    return {
+      success: true,
+      type: "connection",
+      userId: user.id,
+    };
+  } catch (error) {
+    console.error("Error handling connection request:", error);
+    await sendTelegramMessage(
+      Number(telegramId),
+      "❌ An error occurred while connecting your account. Please try again later."
+    );
+    return {
+      success: false,
+      type: "connection",
+      error: "Internal error",
+    };
+  }
 }
 
 /**

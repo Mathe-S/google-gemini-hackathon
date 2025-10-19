@@ -1,50 +1,31 @@
-import { eq, and } from "drizzle-orm";
+import { eq, and, isNull } from "drizzle-orm";
 import { db } from "~/server/db";
 import { notes, users } from "~/server/db/schema";
 import type { TelegramUser } from "~/lib/telegram-utils";
 import { formatTimestamp } from "~/lib/telegram-utils";
 
 /**
- * Find or create a user by Telegram ID
+ * Find a user by Telegram ID
+ * Throws an error if the user is not found
  */
-export async function findOrCreateUserByTelegramId(
+export async function findUserByTelegramId(
   telegramId: bigint,
-  telegramUser: TelegramUser,
-): Promise<{ id: string; telegramId: bigint } | null> {
-  try {
-    // Try to find existing user with this Telegram ID
-    const existingUser = await db.query.users.findFirst({
-      where: eq(users.telegramId, telegramId),
-    });
+): Promise<{ id: string; telegramId: bigint }> {
+  // Try to find existing user with this Telegram ID
+  const existingUser = await db.query.users.findFirst({
+    where: eq(users.telegramId, telegramId),
+  });
 
-    if (existingUser) {
-      return {
-        id: existingUser.id,
-        telegramId: existingUser.telegramId!,
-      };
-    }
-
-    // For Telegram-only users, we create a user record with a generated ID
-    // In production, you might want to handle this differently or link to Clerk later
-    const userId = `telegram_${telegramId}`;
-
-    // Create new user from Telegram data
-    await db.insert(users).values({
-      id: userId,
-      email: `${telegramId}@telegram.temp`, // Temporary email
-      firstName: telegramUser.first_name,
-      lastName: telegramUser.last_name ?? null,
-      telegramId,
-    }).onConflictDoNothing();
-
-    return {
-      id: userId,
-      telegramId,
-    };
-  } catch (error) {
-    console.error("Error finding or creating user by Telegram ID:", error);
-    return null;
+  if (!existingUser) {
+    throw new Error(
+      `User not found for Telegram ID ${telegramId}. Please connect your Telegram account via the website settings.`
+    );
   }
+
+  return {
+    id: existingUser.id,
+    telegramId: existingUser.telegramId!,
+  };
 }
 
 /**
@@ -162,5 +143,27 @@ export async function getNotesByTelegramId(telegramId: bigint) {
   } catch (error) {
     console.error("Error getting notes by Telegram ID:", error);
     return [];
+  }
+}
+
+/**
+ * Migrate notes from a temporary Telegram user to a Clerk user
+ * This updates all notes with the given telegramId to set the userId field
+ */
+export async function migrateNotesFromTelegramUser(
+  telegramId: bigint,
+  newUserId: string,
+): Promise<boolean> {
+  try {
+    // Update all notes that have this telegramId but no userId
+    await db
+      .update(notes)
+      .set({ userId: newUserId })
+      .where(and(eq(notes.telegramId, telegramId), isNull(notes.userId)));
+
+    return true;
+  } catch (error) {
+    console.error("Error migrating notes from Telegram user:", error);
+    return false;
   }
 }
