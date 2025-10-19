@@ -6,7 +6,7 @@
 import { detectFaces, extractFaceImage } from "./face-detection";
 import { addOrUpdatePerson } from "./face-database";
 import { checkFaceQuality, checkLighting } from "./face-quality-check";
-import { preprocessAuto } from "./image-preprocessing";
+import { preprocessAuto } from "./image-prepr";
 
 export interface CaptureProgress {
   current: number;

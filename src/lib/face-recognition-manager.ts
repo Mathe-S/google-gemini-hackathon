@@ -17,7 +17,7 @@ import {
   personToFloat32Arrays,
   type Person,
 } from "./face-database";
-import { preprocessAuto } from "./image-preprocessing";
+import { preprocessAuto } from "./image-prepr";
 
 /**
  * Recognition result for a detected face
