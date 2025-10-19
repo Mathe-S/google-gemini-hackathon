@@ -6,7 +6,11 @@ import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { toast } from "sonner";
 import { Users, Settings } from "lucide-react";
-import { loadFaceDetectionModels, drawFaceBoxes } from "~/lib/face-detection";
+import {
+  loadFaceDetectionModels,
+  drawPersonInfoCards,
+  type PersonInfo,
+} from "~/lib/face-detection";
 import {
   recognizeAndProcessFaces,
   formatRecognitionResult,
@@ -248,27 +252,28 @@ export default function CameraPage() {
       }
 
       // Draw overlay on canvas
-      if (settings.showOverlay) {
-        const ctx = canvas.getContext("2d");
-        if (ctx) {
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-          const labels = results.map((r) =>
-            settings.debugMode
-              ? `${formatRecognitionResult(r)} [${r.confidence.toFixed(2)}]`
-              : formatRecognitionResult(r),
-          );
-          drawFaceBoxes(
+        if (settings.showOverlay) {
+          // Convert results to PersonInfo format
+          const personsInfo: PersonInfo[] = results.map((r) => ({
+            name: formatRecognitionResult(r),
+            role: r.person?.role,
+            company: r.person?.company,
+            email: r.person?.email,
+            phone: r.person?.phone,
+            notes: r.person?.notes,
+            confidence: r.confidence,
+            isUnknown: r.isUnknown,
+          }));
+
+          drawPersonInfoCards(
             canvas,
             results.map((r) => r.face),
-            labels,
+            personsInfo,
           );
-        }
-      } else {
-        // Clear canvas if overlay is disabled
-        const ctx = canvas.getContext("2d");
-        if (ctx) {
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
         }
       }
     } catch (err) {
@@ -371,6 +376,36 @@ export default function CameraPage() {
     } catch (error) {
       console.error("[Camera] Error dismissing notification:", error);
       toast.error("Failed to dismiss notification");
+    }
+  };
+
+  // Handle dismissing all notifications
+  const handleDismissAll = async () => {
+    try {
+      // Get all pending unknowns from the queue
+      const allUnknowns = notificationQueue.queue;
+
+      if (allUnknowns.length === 0) return;
+
+      // Remove all pending unknowns
+      for (const item of allUnknowns) {
+        await removePendingUnknown(item.unknown.id);
+        notificationQueue.removeFromQueue(item.unknown.id);
+      }
+
+      // Refresh database stats
+      const stats = await getDatabaseStats();
+      setDbStats(stats);
+
+      // Refresh notification queue
+      setNotificationRefreshTrigger((prev) => prev + 1);
+
+      toast.info(
+        `Dismissed ${allUnknowns.length} unknown ${allUnknowns.length === 1 ? "person" : "people"}`,
+      );
+    } catch (error) {
+      console.error("[Camera] Error dismissing all notifications:", error);
+      toast.error("Failed to dismiss all notifications");
     }
   };
 
@@ -657,6 +692,8 @@ export default function CameraPage() {
           }
           onSubmit={handleSubmitName}
           onDismiss={handleDismissNotification}
+          onDismissAll={handleDismissAll}
+          queueLength={notificationQueue.queueLength}
           isCapturing={isCapturing}
           captureProgress={
             captureProgress

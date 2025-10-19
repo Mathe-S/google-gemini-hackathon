@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import Image from "next/image";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Card } from "~/components/ui/card";
@@ -12,6 +13,8 @@ interface UnknownPersonNotificationProps {
   detectionCount: number;
   onSubmit: (name: string) => void;
   onDismiss: () => void;
+  onDismissAll?: () => void;
+  queueLength?: number;
   isCapturing?: boolean;
   captureProgress?: { current: number; total: number };
 }
@@ -27,6 +30,8 @@ export function UnknownPersonNotification({
   detectionCount,
   onSubmit,
   onDismiss,
+  onDismissAll,
+  queueLength = 1,
   isCapturing = false,
   captureProgress,
 }: UnknownPersonNotificationProps) {
@@ -49,7 +54,7 @@ export function UnknownPersonNotification({
   };
 
   return (
-    <Card className="fixed bottom-6 right-6 z-50 w-96 overflow-hidden border-2 border-blue-500 bg-white shadow-2xl dark:bg-gray-900">
+    <Card className="fixed right-6 bottom-6 z-50 w-96 overflow-hidden border-2 border-blue-500 bg-white shadow-2xl dark:bg-gray-900">
       {/* Header */}
       <div className="flex items-center justify-between border-b bg-blue-50 px-4 py-3 dark:bg-blue-950">
         <div>
@@ -58,6 +63,11 @@ export function UnknownPersonNotification({
           </h3>
           <p className="text-sm text-blue-700 dark:text-blue-300">
             Detected {detectionCount} {detectionCount === 1 ? "time" : "times"}
+            {queueLength > 1 && (
+              <span className="ml-2 rounded-full bg-blue-200 px-2 py-0.5 text-xs font-semibold text-blue-900 dark:bg-blue-800 dark:text-blue-100">
+                {queueLength} in queue
+              </span>
+            )}
           </p>
         </div>
         <button
@@ -74,14 +84,16 @@ export function UnknownPersonNotification({
       <div className="p-4">
         {/* Face Image */}
         <div className="mb-4 flex justify-center">
-          <div className="relative">
-            <img
+          <div className="relative h-40 w-40">
+            <Image
               src={croppedImage}
               alt="Unknown person"
-              className="h-40 w-40 rounded-lg border-2 border-gray-300 object-cover dark:border-gray-600"
+              width={160}
+              height={160}
+              className="rounded-lg border-2 border-gray-300 object-cover dark:border-gray-600"
             />
             {isCapturing && (
-              <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-black bg-opacity-50">
+              <div className="bg-opacity-50 absolute inset-0 flex items-center justify-center rounded-lg bg-black">
                 <div className="text-center">
                   <div className="mb-2 h-8 w-8 animate-spin rounded-full border-4 border-white border-t-transparent"></div>
                   <p className="text-xs font-medium text-white">Capturing...</p>
@@ -138,22 +150,35 @@ export function UnknownPersonNotification({
               />
             </div>
 
-            <div className="flex gap-2">
-              <Button
-                type="submit"
-                className="flex-1"
-                disabled={!name.trim() || isCapturing}
-              >
-                Add Person
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onDismiss}
-                disabled={isCapturing}
-              >
-                Dismiss
-              </Button>
+            <div className="space-y-2">
+              <div className="flex gap-2">
+                <Button
+                  type="submit"
+                  className="flex-1"
+                  disabled={!name.trim() || isCapturing}
+                >
+                  Add Person
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={onDismiss}
+                  disabled={isCapturing}
+                >
+                  Dismiss
+                </Button>
+              </div>
+              {queueLength > 1 && onDismissAll && (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  onClick={onDismissAll}
+                  disabled={isCapturing}
+                  className="w-full"
+                >
+                  Dismiss All ({queueLength})
+                </Button>
+              )}
             </div>
           </form>
         )}
@@ -161,7 +186,7 @@ export function UnknownPersonNotification({
         {/* Info Text */}
         {!isCapturing && (
           <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
-            After entering a name, we'll capture a few images to improve
+            After entering a name, we&apos;ll capture a few images to improve
             recognition accuracy.
           </p>
         )}
