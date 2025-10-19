@@ -1,31 +1,25 @@
-"""Configuration management for Agent Recommender service."""
+"""Configuration settings loaded from environment variables."""
 import os
-from typing import Optional
 from dotenv import load_dotenv
 
 load_dotenv()
 
-
 class Config:
-    """Application configuration."""
-    
-    # ASI:One Configuration
+    # ASI:One API Configuration
     ASI_ONE_API_KEY: str = os.getenv("ASI_ONE_API_KEY", "")
     ASI_ONE_BASE_URL: str = os.getenv("ASI_ONE_BASE_URL", "https://api.asi1.ai/v1")
-    ASI_ONE_MODEL: str = os.getenv("ASI_ONE_MODEL", "asi1-agentic")
+    ASI_ONE_MODEL: str = os.getenv("ASI_ONE_MODEL", "asi1-fast")
+    ASI_ONE_AGENTIC_MODEL: str = os.getenv("ASI_ONE_AGENTIC_MODEL", "asi1-fast-agentic")
     
-    # AgentVerse Configuration
-    AGENTVERSE_BASE_URL: str = os.getenv("AGENTVERSE_BASE_URL", "https://agentverse.ai/v1")
+    # AgentVerse Configuration (deprecated - kept for compatibility)
+    AGENTVERSE_BASE_URL: str = os.getenv("AGENTVERSE_BASE_URL", "https://agentverse.ai/v1")  # Add this
     
     # Server Configuration
-    HOST: str = os.getenv("HOST", "0.0.0.0")
     PORT: int = int(os.getenv("PORT", "8001"))
+    HOST: str = os.getenv("HOST", "0.0.0.0")
     
-    @classmethod
-    def validate(cls) -> None:
-        """Validate required configuration."""
-        if not cls.ASI_ONE_API_KEY:
-            raise ValueError("ASI_ONE_API_KEY is required")
-
+    # Timeouts (extended for demo to cache more agents)
+    ANALYSIS_TIMEOUT: int = int(os.getenv("ANALYSIS_TIMEOUT", "120"))
+    AGENTIC_TIMEOUT: int = int(os.getenv("AGENTIC_TIMEOUT", "180"))  # Extended to 120s for thorough agent discovery
 
 config = Config()

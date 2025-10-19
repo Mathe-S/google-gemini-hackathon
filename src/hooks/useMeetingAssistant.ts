@@ -29,6 +29,12 @@ const createBlob = (data: Float32Array): { data: string, mimeType: string } => {
 const INSIGHTS_INTERVAL = 10000; // 10 seconds
 const NOTES_INTERVAL = 30000; // 30 seconds
 
+// Audio filtering constants - FIXED: More permissive thresholds
+const INITIAL_VOLUME_THRESHOLD = 0.005; // Lower initial threshold (was 0.02)
+const SILENCE_DURATION_MS = 2000; // 2 seconds (was 3)
+const DOMINANT_SPEAKER_WINDOW = 3000; // 3 seconds to establish dominant speaker
+const BACKGROUND_REJECTION_FACTOR = 0.3; // Reject only very quiet background (was 0.5)
+
 export const useMeetingAssistant = () => {
   const [isListening, setIsListening] = useState(false);
   const [status, setStatus] = useState<MeetingStatus>('idle');
@@ -44,12 +50,15 @@ export const useMeetingAssistant = () => {
   const audioContextRef = useRef<AudioContext | null>(null);
   const scriptProcessorRef = useRef<ScriptProcessorNode | null>(null);
   const mediaStreamSourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
+  
+  // Adaptive audio filtering state
+  const volumeThresholdRef = useRef<number>(INITIAL_VOLUME_THRESHOLD);
+  const lastAudioTimeRef = useRef<number>(Date.now());
+  const dominantVolumeRef = useRef<number>(0);
+  const dominantSpeakerStartRef = useRef<number>(0);
+  const audioDebugCountRef = useRef<number>(0); // For debugging
 
-  // FIX: In a browser environment, setInterval returns a number, not NodeJS.Timeout.
-  // Using ReturnType<typeof setInterval> is a more portable and correct type.
   const insightsIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  // FIX: In a browser environment, setInterval returns a number, not NodeJS.Timeout.
-  // Using ReturnType<typeof setInterval> is a more portable and correct type.
   const notesIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const ai = new GoogleGenAI({ apiKey: process.env.NEXT_PUBLIC_GEMINI_API_KEY! });
@@ -72,7 +81,6 @@ export const useMeetingAssistant = () => {
           },
         },
       });
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
       const result = JSON.parse(response.text ?? '{}');
       setInsights(result as Insight);
     } catch (e) {
@@ -81,7 +89,7 @@ export const useMeetingAssistant = () => {
   }, [ai.models]);
 
   const getParticipantNotes = useCallback(async (text: string) => {
-    if (text.trim().length < 50) return; // Don't analyze very short transcripts
+    if (text.trim().length < 50) return;
     try {
       const response = await ai.models.generateContent({
         model: 'gemini-2.5-flash',
@@ -101,7 +109,6 @@ export const useMeetingAssistant = () => {
           },
         },
       });
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
       const result = JSON.parse(response.text ?? '[]');
       setParticipantNotes(result as ParticipantNote[]);
     } catch (e) {
@@ -109,13 +116,11 @@ export const useMeetingAssistant = () => {
     }
   }, [ai.models]);
 
-
   const stopListening = useCallback(() => {
     setIsListening(false);
     setStatus('stopped');
 
     if (sessionRef.current) {
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
       sessionRef.current.close();
       sessionRef.current = null;
     }
@@ -125,12 +130,11 @@ export const useMeetingAssistant = () => {
       scriptProcessorRef.current = null;
     }
     if (mediaStreamSourceRef.current) {
-        mediaStreamSourceRef.current.disconnect();
-        mediaStreamSourceRef.current = null;
+      mediaStreamSourceRef.current.disconnect();
+      mediaStreamSourceRef.current = null;
     }
     if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
-      // eslint-disable-next-line @typescript-eslint/no-floating-promises
-      audioContextRef.current.close();
+      void audioContextRef.current.close();
       audioContextRef.current = null;
     }
 
@@ -138,11 +142,17 @@ export const useMeetingAssistant = () => {
     if (notesIntervalRef.current) clearInterval(notesIntervalRef.current);
     insightsIntervalRef.current = null;
     notesIntervalRef.current = null;
-
+    
+    // Reset adaptive audio filtering state
+    volumeThresholdRef.current = INITIAL_VOLUME_THRESHOLD;
+    lastAudioTimeRef.current = Date.now();
+    dominantVolumeRef.current = 0;
+    dominantSpeakerStartRef.current = 0;
+    audioDebugCountRef.current = 0;
   }, []);
 
   const startListening = useCallback(async () => {
-    stopListening(); // Ensure everything is clean before starting
+    stopListening();
     setError(null);
     setLiveTranscript('');
     setTranscriptHistory([]);
@@ -151,105 +161,146 @@ export const useMeetingAssistant = () => {
     setStatus('requesting_mic');
 
     try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
 
-        setStatus('connecting');
-        const sessionPromise = ai.live.connect({
-            model: 'gemini-2.5-flash-native-audio-preview-09-2025',
-            config: {
-                inputAudioTranscription: {},
-                // FIX: The Gemini Live API requires specifying responseModalities, which must be [Modality.AUDIO].
-                responseModalities: [Modality.AUDIO],
-            },
-            callbacks: {
-                onopen: () => {
-                    setIsListening(true);
-                    setStatus('listening');
+      setStatus('connecting');
+      const sessionPromise = ai.live.connect({
+        model: 'gemini-2.5-flash-native-audio-preview-09-2025',
+        config: {
+          inputAudioTranscription: {},
+          responseModalities: [Modality.AUDIO],
+        },
+        callbacks: {
+          onopen: () => {
+            setIsListening(true);
+            setStatus('listening');
 
-                    // FIX: 'webkitAudioContext' is a prefixed version for older browsers and not in standard TS DOM types.
-                    // Cast to 'any' to allow for this cross-browser fallback.
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access
-                    audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)({ sampleRate: 16000 });
-                    mediaStreamSourceRef.current = audioContextRef.current.createMediaStreamSource(stream);
-                    scriptProcessorRef.current = audioContextRef.current.createScriptProcessor(4096, 1, 1);
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)({ sampleRate: 16000 });
+            mediaStreamSourceRef.current = audioContextRef.current.createMediaStreamSource(stream);
+            scriptProcessorRef.current = audioContextRef.current.createScriptProcessor(4096, 1, 1);
 
-                    scriptProcessorRef.current.onaudioprocess = (event) => {
-                        const inputData = event.inputBuffer.getChannelData(0);
-                        const pcmBlob = createBlob(inputData);
-                        // eslint-disable-next-line @typescript-eslint/no-floating-promises
-                        sessionPromise.then(session => {
-                            // FIX: Per Gemini API guidelines, do not add extra conditional checks here.
-                            // The session cleanup in stopListening is sufficient.
-                            session.sendRealtimeInput({ media: pcmBlob });
-                        });
-                    };
+            scriptProcessorRef.current.onaudioprocess = (event) => {
+              const inputData = event.inputBuffer.getChannelData(0);
+              
+              // Calculate RMS volume
+              let sum = 0;
+              for (let i = 0; i < inputData.length; i++) {
+                sum += (inputData[i] ?? 0) * (inputData[i] ?? 0);
+              }
+              const rms = Math.sqrt(sum / inputData.length);
+              
+              const now = Date.now();
+              const timeSinceLastAudio = now - lastAudioTimeRef.current;
+              
+              // FIXED: Simplified logic - just use a basic threshold
+              // Remove overly complex filtering that was blocking all audio
+              const isAudioPresent = rms > volumeThresholdRef.current;
+              
+              // Debug logging (every 100 chunks to avoid spam)
+              if (audioDebugCountRef.current % 100 === 0) {
+                console.log(`[Audio] RMS: ${rms.toFixed(4)}, Threshold: ${volumeThresholdRef.current.toFixed(4)}, Sending: ${isAudioPresent}`);
+              }
+              audioDebugCountRef.current++;
+              
+              // Update last audio time if we detect sound
+              if (isAudioPresent) {
+                lastAudioTimeRef.current = now;
+                
+                // Track dominant volume for reference (but don't use for filtering yet)
+                if (dominantSpeakerStartRef.current === 0) {
+                  dominantSpeakerStartRef.current = now;
+                  dominantVolumeRef.current = rms;
+                } else if (now - dominantSpeakerStartRef.current < DOMINANT_SPEAKER_WINDOW) {
+                  dominantVolumeRef.current = Math.max(dominantVolumeRef.current, rms);
+                }
+              }
+              
+              // FIXED: Only apply background filtering if we have a strong dominant speaker
+              // AND the current audio is significantly quieter
+              let shouldSendAudio = isAudioPresent;
+              
+              if (dominantVolumeRef.current > 0.02) { // Only filter if dominant speaker is loud
+                const timeSinceDominant = now - dominantSpeakerStartRef.current;
+                if (timeSinceDominant > DOMINANT_SPEAKER_WINDOW && timeSinceDominant < 10000) {
+                  const minAcceptableVolume = dominantVolumeRef.current * BACKGROUND_REJECTION_FACTOR;
+                  if (rms < minAcceptableVolume && rms < 0.01) { // Must be both quiet AND below threshold
+                    shouldSendAudio = false;
+                  }
+                }
+              }
+              
+              // Reset dominant speaker after long silence
+              if (timeSinceLastAudio > SILENCE_DURATION_MS) {
+                dominantVolumeRef.current = 0;
+                dominantSpeakerStartRef.current = 0;
+              }
+              
+              // Send audio if it passes filtering
+              if (shouldSendAudio) {
+                const pcmBlob = createBlob(inputData);
+                void sessionPromise.then(session => {
+                  session.sendRealtimeInput({ media: pcmBlob });
+                });
+              }
+            };
 
-                    mediaStreamSourceRef.current.connect(scriptProcessorRef.current);
-                    scriptProcessorRef.current.connect(audioContextRef.current.destination);
-                },
-                onmessage: (message: LiveServerMessage) => {
-                    if (message.serverContent?.inputTranscription) {
-                        setLiveTranscript(prev => prev + (message.serverContent?.inputTranscription?.text ?? ''));
-                    }
-                    // FIX: Avoid stale closures by using functional state updates.
-                    // This correctly captures the complete live transcript for the history
-                    // and then resets it, without needing `liveTranscript` in the useCallback dependency array.
-                    if (message.serverContent?.turnComplete) {
-                        setLiveTranscript(currentTranscript => {
-                            if (currentTranscript.trim()) {
-                                setTranscriptHistory(prev => [...prev, currentTranscript]);
-                            }
-                            return '';
-                        });
-                    }
-                },
-                onerror: (e) => {
-                    console.error('Session error:', e);
-                    setError('An error occurred with the connection. Please try again.');
-                    stopListening();
-                },
-                onclose: () => {
-                    // This can be triggered by stopListening() or by the server.
-                    // We don't change state here to avoid race conditions with manual stops.
-                },
-            },
-        });
+            mediaStreamSourceRef.current.connect(scriptProcessorRef.current);
+            scriptProcessorRef.current.connect(audioContextRef.current.destination);
+          },
+          onmessage: (message: LiveServerMessage) => {
+            if (message.serverContent?.inputTranscription) {
+              setLiveTranscript(prev => prev + (message.serverContent?.inputTranscription?.text ?? ''));
+            }
+            if (message.serverContent?.turnComplete) {
+              setLiveTranscript(currentTranscript => {
+                if (currentTranscript.trim()) {
+                  setTranscriptHistory(prev => [...prev, currentTranscript]);
+                }
+                return '';
+              });
+            }
+          },
+          onerror: (e) => {
+            console.error('Session error:', e);
+            setError('An error occurred with the connection. Please try again.');
+            stopListening();
+          },
+          onclose: () => {
+            // Triggered by stopListening or server
+          },
+        },
+      });
 
-        sessionRef.current = await sessionPromise;
+      sessionRef.current = await sessionPromise;
     } catch (err) {
       console.error('Failed to start listening:', err);
       setError('Could not access the microphone. Please check your browser permissions.');
       setStatus('error');
     }
-  // FIX: Removed `isListening` and `liveTranscript` from dependencies to prevent
-  // unnecessary re-creation of this function, which would cause connection issues.
-  // The logic has been updated to no longer require them.
   }, [stopListening, ai.live]);
 
   useEffect(() => {
     if (isListening) {
-        insightsIntervalRef.current = setInterval(() => {
-            const history = transcriptHistory.join(' ');
-            // eslint-disable-next-line @typescript-eslint/no-floating-promises
-            getInsights(history.slice(-1000)); // Analyze last 1000 chars
-        }, INSIGHTS_INTERVAL);
+      insightsIntervalRef.current = setInterval(() => {
+        const history = transcriptHistory.join(' ');
+        void getInsights(history.slice(-1000));
+      }, INSIGHTS_INTERVAL);
 
-        notesIntervalRef.current = setInterval(() => {
-            const history = transcriptHistory.join(' ');
-            // eslint-disable-next-line @typescript-eslint/no-floating-promises
-            getParticipantNotes(history);
-        }, NOTES_INTERVAL);
+      notesIntervalRef.current = setInterval(() => {
+        const history = transcriptHistory.join(' ');
+        void getParticipantNotes(history);
+      }, NOTES_INTERVAL);
     } else {
-        if (insightsIntervalRef.current) clearInterval(insightsIntervalRef.current);
-        if (notesIntervalRef.current) clearInterval(notesIntervalRef.current);
+      if (insightsIntervalRef.current) clearInterval(insightsIntervalRef.current);
+      if (notesIntervalRef.current) clearInterval(notesIntervalRef.current);
     }
 
     return () => {
-        if (insightsIntervalRef.current) clearInterval(insightsIntervalRef.current);
-        if (notesIntervalRef.current) clearInterval(notesIntervalRef.current);
+      if (insightsIntervalRef.current) clearInterval(insightsIntervalRef.current);
+      if (notesIntervalRef.current) clearInterval(notesIntervalRef.current);
     };
   }, [isListening, transcriptHistory, getInsights, getParticipantNotes]);
-
 
   return {
     isListening,
