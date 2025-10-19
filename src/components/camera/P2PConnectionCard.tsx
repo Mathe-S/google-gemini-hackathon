@@ -13,6 +13,8 @@ interface P2PConnectionCardProps {
   onCallPeer: () => void;
   onEndCall: () => void;
   isCameraActive: boolean;
+  onSetBrief?: () => void;
+  hasBrief?: boolean;
 }
 
 export function P2PConnectionCard({
@@ -26,6 +28,8 @@ export function P2PConnectionCard({
   onCallPeer,
   onEndCall,
   isCameraActive,
+  onSetBrief,
+  hasBrief,
 }: P2PConnectionCardProps) {
   if (!myPeerId) return null;
 
@@ -85,27 +89,43 @@ export function P2PConnectionCard({
 
         {/* Call controls */}
         {!isInCall ? (
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={remotePeerId}
-              onChange={(e) => onRemotePeerIdChange(e.target.value)}
-              placeholder="Enter peer ID to call (e.g., user-abc1234)"
-              className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm"
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  onCallPeer();
-                }
-              }}
-            />
-            <Button
-              onClick={onCallPeer}
-              disabled={!remotePeerId || !isCameraActive}
-              className="bg-green-600 hover:bg-green-700"
-            >
-              📞 Call
-            </Button>
-          </div>
+          <>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={remotePeerId}
+                onChange={(e) => onRemotePeerIdChange(e.target.value)}
+                placeholder="Enter peer ID to call (e.g., user-abc1234)"
+                className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    onCallPeer();
+                  }
+                }}
+              />
+              {onSetBrief && (
+                <Button
+                  onClick={onSetBrief}
+                  variant="outline"
+                  className={hasBrief ? "border-green-500 text-green-700" : ""}
+                >
+                  {hasBrief ? "✓ Brief Set" : "🎯 Set Brief"}
+                </Button>
+              )}
+              <Button
+                onClick={onCallPeer}
+                disabled={!remotePeerId || !isCameraActive}
+                className="bg-green-600 hover:bg-green-700"
+              >
+                📞 Call
+              </Button>
+            </div>
+            {onSetBrief && !hasBrief && (
+              <p className="text-xs text-blue-600">
+                💡 Tip: Set a pre-meeting brief to get AI reminders during your call
+              </p>
+            )}
+          </>
         ) : (
           <div className="flex items-center justify-between rounded-md bg-green-100 p-3">
             <span className="text-sm font-medium text-green-800">

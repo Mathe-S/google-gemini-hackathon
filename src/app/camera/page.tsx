@@ -34,6 +34,9 @@ import { useFaceDetection } from "~/hooks/useFaceDetection";
 import { useRemoteFaceDetection } from "~/hooks/useRemoteFaceDetection";
 import { usePeerConnection } from "~/hooks/usePeerConnection";
 import { useUnknownPersonHandler } from "~/hooks/useUnknownPersonHandler";
+import { usePreMeetingBrief } from "~/hooks/usePreMeetingBrief";
+import { PreMeetingBriefModal, type PreMeetingBriefData } from "~/components/camera/PreMeetingBriefModal";
+import { MeetingRemindersPanel } from "~/components/camera/MeetingRemindersPanel";
 import { toast } from "sonner";
 
 export default function CameraPage() {
@@ -69,6 +72,18 @@ export default function CameraPage() {
   const [isTranscriptMinimized, setIsTranscriptMinimized] = useState(false);
   const [isAgentsMinimized, setIsAgentsMinimized] = useState(false);
   const [isNewPeopleMinimized, setIsNewPeopleMinimized] = useState(false);
+  const [isRemindersMinimized, setIsRemindersMinimized] = useState(false);
+
+  // Pre-meeting brief state
+  const [showPreMeetingBrief, setShowPreMeetingBrief] = useState(true); // Auto-show on load
+  const [briefDismissed, setBriefDismissed] = useState(false); // Track if user dismissed it
+  const [parsedBrief, setParsedBrief] = useState<{
+    objectives: string[];
+    reminders: string[];
+    participants: string[];
+    context: string;
+  } | null>(null);
+  const [completedItems, setCompletedItems] = useState<Set<number>>(new Set());
 
   // Transcript and audio state
   const [transcriptMessages, setTranscriptMessages] = useState<TranscriptMessage[]>([]);
@@ -167,6 +182,44 @@ export default function CameraPage() {
   const { agents: recommendedAgents } = useAgentRecommendations({
     transcript: fullTranscript,
   });
+
+  // Pre-meeting brief hook
+  const preMeetingBrief = usePreMeetingBrief();
+
+  // Handle pre-meeting brief completion
+  const handleBriefComplete = async (briefData: PreMeetingBriefData) => {
+    try {
+      // Parse the brief with AI
+      const parsed = await preMeetingBrief.parseBriefWithAI(briefData);
+      setParsedBrief(parsed);
+      preMeetingBrief.saveBrief(briefData);
+      setShowPreMeetingBrief(false);
+      setBriefDismissed(true);
+      toast.success("Pre-meeting brief saved! Reminders will appear during your call.");
+    } catch (error) {
+      console.error("Error processing brief:", error);
+      toast.error("Failed to process brief. Please try again.");
+    }
+  };
+
+  // Handle skipping the brief
+  const handleSkipBrief = () => {
+    setShowPreMeetingBrief(false);
+    setBriefDismissed(true);
+  };
+
+  // Handle marking items as complete
+  const handleMarkComplete = (index: number) => {
+    setCompletedItems((prev) => {
+      const newSet = new Set(prev);
+      if (newSet.has(index)) {
+        newSet.delete(index);
+      } else {
+        newSet.add(index);
+      }
+      return newSet;
+    });
+  };
 
   // Handle mute toggle
   const toggleMute = () => {
@@ -463,6 +516,8 @@ export default function CameraPage() {
             onCallPeer={() => void peerConnection.callPeer()}
             onEndCall={peerConnection.endCall}
             isCameraActive={camera.isCameraActive}
+            onSetBrief={briefDismissed ? () => setShowPreMeetingBrief(true) : undefined}
+            hasBrief={!!parsedBrief}
           />
         </div>
       </div>
@@ -640,8 +695,24 @@ export default function CameraPage() {
 
         {/* Right Sidebar - Panels (30%) - Dynamic sizing based on minimize state */}
         <div className="flex w-96 flex-col border-l border-gray-200 bg-white">
+          {/* Meeting Reminders Panel - Shows pre-meeting brief */}
+          {parsedBrief && (
+            <div className={isRemindersMinimized ? "h-auto" : "flex-1 overflow-y-auto"}>
+              <MeetingRemindersPanel
+                objectives={parsedBrief.objectives}
+                reminders={parsedBrief.reminders}
+                participants={parsedBrief.participants}
+                context={parsedBrief.context}
+                isMinimized={isRemindersMinimized}
+                onToggleMinimize={() => setIsRemindersMinimized(!isRemindersMinimized)}
+                onMarkComplete={handleMarkComplete}
+                completedItems={completedItems}
+              />
+            </div>
+          )}
+
           {/* Transcript Panel - Expands when minimized */}
-          <div className={isTranscriptMinimized ? "h-auto" : "flex-1 overflow-y-auto"}>
+          <div className={isTranscriptMinimized ? "h-auto border-t border-gray-200" : "flex-1 overflow-y-auto border-t border-gray-200"}>
             <TranscriptPanel
               messages={transcriptMessages}
               isMinimized={isTranscriptMinimized}
@@ -740,6 +811,19 @@ export default function CameraPage() {
           onReset={handleSettingsReset}
         />
       )}
+
+      {/* Pre-Meeting Brief Modal - Auto-shows on load */}
+      <PreMeetingBriefModal
+        isOpen={showPreMeetingBrief}
+        onClose={handleSkipBrief}
+        onComplete={handleBriefComplete}
+        isRecording={preMeetingBrief.isRecording}
+        onStartRecording={preMeetingBrief.startRecording}
+        onStopRecording={preMeetingBrief.stopRecording}
+        liveTranscript={preMeetingBrief.liveTranscript}
+        recordingStatus={preMeetingBrief.status}
+        onParseTranscript={preMeetingBrief.parseTranscriptForAutoFill}
+      />
 
       {/* Agent Recommender - REMOVED: Now using AgentRecommendationsPanel in sidebar */}
       {/* Data is passed via recommendedAgents state */}

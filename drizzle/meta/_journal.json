@@ -64,6 +64,13 @@
       "when": 1760858663258,
       "tag": "0008_known_hex",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1760860685502,
+      "tag": "0009_fancy_glorian",
+      "breakpoints": true
     }
   ]
 }

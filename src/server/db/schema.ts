@@ -124,3 +124,27 @@ export const meetingSummaries = createTable(
     index("meeting_summary_created_at_idx").on(t.createdAt),
   ],
 );
+
+export const preMeetingBriefs = createTable(
+  "pre_meeting_brief",
+  (d) => ({
+    id: d.integer().primaryKey().generatedByDefaultAsIdentity(),
+    userId: d.varchar({ length: 256 }).notNull(), // Clerk user ID
+    sessionId: d.varchar({ length: 256 }).notNull(), // Unique session identifier
+    objectives: d.text(), // User's stated meeting objectives/goals
+    reminders: d.jsonb(), // JSON array of topics to remember to discuss
+    participants: d.jsonb(), // JSON array of expected participants with context
+    additionalContext: d.text(), // Any other context the AI should know
+    transcribedInput: d.text(), // Raw transcription of voice input
+    createdAt: d
+      .timestamp({ withTimezone: true })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
+  }),
+  (t) => [
+    index("pre_meeting_brief_user_id_idx").on(t.userId),
+    index("pre_meeting_brief_session_id_idx").on(t.sessionId),
+    index("pre_meeting_brief_created_at_idx").on(t.createdAt),
+  ],
+);
