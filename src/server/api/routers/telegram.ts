@@ -20,6 +20,16 @@ import {
 import { downloadTelegramFile, sendTelegramMessage } from "~/lib/telegram-api";
 import { uploadFile, generateUniqueFilename } from "~/lib/google-cloud-storage";
 import { transcribeAudioWithRetry } from "~/lib/gemini-transcription";
+import { classifyMessageIntentWithRetry } from "~/lib/gemini-intent-classifier";
+import {
+  getRecentMessages,
+  saveMessageContext,
+  getKnownPersonsForUser,
+} from "~/server/services/message-context-service";
+import {
+  getOrCreatePersonNote,
+  appendToPersonNote,
+} from "~/server/services/person-note-service";
 import { db } from "~/server/db";
 import { users } from "~/server/db/schema";
 import { env } from "~/env";
@@ -252,7 +262,7 @@ async function processUpdate(update: TelegramUpdate) {
 }
 
 /**
- * Handle text messages - check for connection code or append to daily note
+ * Handle text messages - check for connection code, classify intent, and route appropriately
  */
 async function handleTextMessage(telegramId: bigint, message: { text?: string; date: number }) {
   if (!message.text) {
@@ -268,32 +278,149 @@ async function handleTextMessage(telegramId: bigint, message: { text?: string; d
   }
 
   const messageDate = new Date(message.date * 1000);
-  const path = formatDailyNotePath(messageDate);
-  const name = formatDailyNoteName(messageDate);
 
-  const note = await getOrCreateDailyNote(telegramId, path, name);
-  if (!note) {
-    throw new Error("Failed to get or create daily note");
+  try {
+    // Get message context for intent classification
+    const recentMessages = await getRecentMessages(telegramId, 5);
+    const knownPersons = await getKnownPersonsForUser(telegramId);
+
+    // Classify message intent using Gemini
+    const classification = await classifyMessageIntentWithRetry(
+      message.text,
+      recentMessages,
+      knownPersons
+    );
+
+    console.log(`Intent classified as: ${classification.intent}`, {
+      relatedToPerson: classification.relatedToPerson,
+      confidence: classification.confidence,
+    });
+
+    // Route based on intent
+    if (classification.intent === "question") {
+      // Send polite response without saving
+      await sendTelegramMessage(
+        Number(telegramId),
+        "I'm not able to answer questions yet, but this feature is coming soon! 🚀"
+      );
+
+      // Save message context but don't create a note
+      await saveMessageContext(
+        telegramId,
+        message.text,
+        "question",
+        null
+      );
+
+      return {
+        success: true,
+        type: "question",
+        saved: false,
+      };
+    } else if (classification.intent === "person_note" && classification.relatedToPerson) {
+      // Save to person-specific note
+      const personNote = await getOrCreatePersonNote(
+        telegramId,
+        classification.relatedToPerson
+      );
+
+      if (!personNote) {
+        throw new Error("Failed to get or create person note");
+      }
+
+      const success = await appendToPersonNote(
+        personNote.id,
+        message.text,
+        personNote.content,
+        messageDate
+      );
+
+      if (!success) {
+        throw new Error("Failed to append to person note");
+      }
+
+      // Save message context
+      await saveMessageContext(
+        telegramId,
+        message.text,
+        "person_note",
+        classification.relatedToPerson
+      );
+
+      return {
+        success: true,
+        type: "person_note",
+        noteId: personNote.id,
+        personName: personNote.personName,
+      };
+    } else {
+      // Default: save to daily note
+      const path = formatDailyNotePath(messageDate);
+      const name = formatDailyNoteName(messageDate);
+
+      const note = await getOrCreateDailyNote(telegramId, path, name);
+      if (!note) {
+        throw new Error("Failed to get or create daily note");
+      }
+
+      const success = await appendToDailyNote(
+        note.id,
+        message.text,
+        note.content,
+        messageDate,
+      );
+
+      if (!success) {
+        throw new Error("Failed to append to daily note");
+      }
+
+      // Save message context
+      await saveMessageContext(
+        telegramId,
+        message.text,
+        "note",
+        null
+      );
+
+      return {
+        success: true,
+        type: "note",
+        noteId: note.id,
+        path,
+        name,
+      };
+    }
+  } catch (error) {
+    // Fallback to daily note on any error
+    console.error("Error classifying intent, falling back to daily note:", error);
+
+    const path = formatDailyNotePath(messageDate);
+    const name = formatDailyNoteName(messageDate);
+
+    const note = await getOrCreateDailyNote(telegramId, path, name);
+    if (!note) {
+      throw new Error("Failed to get or create daily note");
+    }
+
+    const success = await appendToDailyNote(
+      note.id,
+      message.text,
+      note.content,
+      messageDate,
+    );
+
+    if (!success) {
+      throw new Error("Failed to append to daily note");
+    }
+
+    return {
+      success: true,
+      type: "text",
+      noteId: note.id,
+      path,
+      name,
+    };
   }
-
-  const success = await appendToDailyNote(
-    note.id,
-    message.text,
-    note.content,
-    messageDate,
-  );
-
-  if (!success) {
-    throw new Error("Failed to append to daily note");
-  }
-
-  return {
-    success: true,
-    type: "text",
-    noteId: note.id,
-    path,
-    name,
-  };
 }
 
 /**

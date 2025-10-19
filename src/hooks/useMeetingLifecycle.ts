@@ -51,7 +51,7 @@ export function useMeetingLifecycle({
   }, [isInCall, callStartTime]);
 
   const handleCallEnd = async () => {
-    if (!fullTranscript || fullTranscript.trim().length === 0) {
+    if (fullTranscript?.trim().length === 0) {
       console.log("[Meeting] No transcript to summarize");
       resetMeetingState();
       return;
