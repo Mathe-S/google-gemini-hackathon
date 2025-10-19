@@ -29,7 +29,10 @@ import { useAgentRecommendations } from "~/hooks/useAgentRecommendations";
 import { useActionItemExtraction } from "~/hooks/useActionItemExtraction";
 import { useMeetingIntelligence } from "~/hooks/useMeetingIntelligence";
 import { useMeetingAttendance } from "~/hooks/useMeetingAttendance";
-import { createMeetingParticipants, filterDetectedPeople } from "~/lib/meeting-helpers";
+import {
+  createMeetingParticipants,
+  filterDetectedPeople,
+} from "~/lib/meeting-helpers";
 import { Mic, MicOff } from "lucide-react";
 import { CameraHeader } from "~/components/camera/CameraHeader";
 import { P2PConnectionCard } from "~/components/camera/P2PConnectionCard";
@@ -43,8 +46,11 @@ import { useRemoteFaceDetection } from "~/hooks/useRemoteFaceDetection";
 import { usePeerConnection } from "~/hooks/usePeerConnection";
 import { useUnknownPersonHandler } from "~/hooks/useUnknownPersonHandler";
 import { usePreMeetingBrief } from "~/hooks/usePreMeetingBrief";
-import { PreMeetingBriefModal, type PreMeetingBriefData } from "~/components/camera/PreMeetingBriefModal";
 import { MeetingSummaryModal } from "~/components/camera/MeetingSummaryModal";
+import {
+  PreMeetingBriefModal,
+  type PreMeetingBriefData,
+} from "~/components/camera/PreMeetingBriefModal";
 import { toast } from "sonner";
 
 export default function CameraPage() {
@@ -63,17 +69,21 @@ export default function CameraPage() {
 
   // Recognition toggles
   const [localRecognitionEnabled, setLocalRecognitionEnabled] = useState(true);
-  const [remoteRecognitionEnabled, setRemoteRecognitionEnabled] = useState(true);
+  const [remoteRecognitionEnabled, setRemoteRecognitionEnabled] =
+    useState(true);
 
   // Settings
-  const [settings, setSettings] = useState<RecognitionSettings>(() => loadSettings());
+  const [settings, setSettings] = useState<RecognitionSettings>(() =>
+    loadSettings(),
+  );
   const [showSettings, setShowSettings] = useState(false);
 
   // Meeting summary modal
   const [showSummaryModal, setShowSummaryModal] = useState(false);
 
   // Notification system
-  const [notificationRefreshTrigger, setNotificationRefreshTrigger] = useState(0);
+  const [notificationRefreshTrigger, setNotificationRefreshTrigger] =
+    useState(0);
   const notificationQueue = useNotificationQueue(notificationRefreshTrigger);
 
   // Centralized meeting state management (REFACTORED)
@@ -99,6 +109,10 @@ export default function CameraPage() {
     enabled: localRecognitionEnabled,
     isActive: camera.isCameraActive && modelsLoaded,
     onStatsUpdate: setDbStats,
+    onUnknownDetected: () => {
+      // Refresh notification queue when new unknown is detected
+      setNotificationRefreshTrigger((prev) => prev + 1);
+    },
   });
 
   const peerConnection = usePeerConnection({
@@ -114,6 +128,10 @@ export default function CameraPage() {
     enabled: remoteRecognitionEnabled,
     hasStream: !!peerConnection.remoteStream,
     onStatsUpdate: setDbStats,
+    onUnknownDetected: () => {
+      // Refresh notification queue when new unknown is detected
+      setNotificationRefreshTrigger((prev) => prev + 1);
+    },
   });
 
   const unknownPersonHandler = useUnknownPersonHandler({
@@ -169,7 +187,9 @@ export default function CameraPage() {
   });
 
   // Action item extraction (REFACTORED)
-  const meetingParticipants = createMeetingParticipants(brief.parsedBrief?.participants || []);
+  const meetingParticipants = createMeetingParticipants(
+    brief.parsedBrief?.participants || [],
+  );
   const actionItemExtraction = useActionItemExtraction({
     transcript: fullTranscript,
     participants: meetingParticipants,
@@ -204,7 +224,9 @@ export default function CameraPage() {
       preMeetingBrief.saveBrief(briefData);
       brief.setShowPreMeetingBrief(false);
       brief.setBriefDismissed(true);
-      toast.success("Pre-meeting brief saved! Reminders will appear during your call.");
+      toast.success(
+        "Pre-meeting brief saved! Reminders will appear during your call.",
+      );
     } catch (error) {
       console.error("Error processing brief:", error);
       toast.error("Failed to process brief. Please try again.");
@@ -224,7 +246,9 @@ export default function CameraPage() {
       if (audioTrack) {
         audioTrack.enabled = !audioTrack.enabled;
         transcript.setIsMuted(!audioTrack.enabled);
-        toast.info(audioTrack.enabled ? "Microphone unmuted" : "Microphone muted");
+        toast.info(
+          audioTrack.enabled ? "Microphone unmuted" : "Microphone muted",
+        );
       }
     }
   };
@@ -256,7 +280,9 @@ export default function CameraPage() {
         setDbStats(stats);
       } catch (err) {
         console.error("[Camera] Error initializing:", err);
-        toast.error("Failed to initialize face detection system. See console for details.");
+        toast.error(
+          "Failed to initialize face detection system. See console for details.",
+        );
       } finally {
         setIsModelsLoading(false);
       }
@@ -279,7 +305,8 @@ export default function CameraPage() {
 
       const video = camera.videoRef.current;
       video.addEventListener("loadedmetadata", updateCanvasSize);
-      return () => video.removeEventListener("loadedmetadata", updateCanvasSize);
+      return () =>
+        video.removeEventListener("loadedmetadata", updateCanvasSize);
     }
   }, [camera.videoRef]);
 
@@ -303,7 +330,8 @@ export default function CameraPage() {
       };
 
       video.addEventListener("loadedmetadata", updateCanvasSize);
-      return () => video.removeEventListener("loadedmetadata", updateCanvasSize);
+      return () =>
+        video.removeEventListener("loadedmetadata", updateCanvasSize);
     }
   }, [peerConnection.remoteStream]);
 
@@ -312,12 +340,14 @@ export default function CameraPage() {
     notificationQueue.queue,
     refs.capturingPersonId,
     refs.processedPeopleIds.current,
-    unknownPersonHandler.captureProgress
+    unknownPersonHandler.captureProgress,
   );
 
   // Handle naming a person
   const handleNamePerson = async (personId: string, name: string) => {
-    const notification = notificationQueue.queue.find(item => item.unknown.id === personId);
+    const notification = notificationQueue.queue.find(
+      (item) => item.unknown.id === personId,
+    );
     if (notification) {
       refs.processedPeopleIds.current.add(personId);
       refs.setCapturingPersonId(personId);
@@ -347,13 +377,39 @@ export default function CameraPage() {
   };
 
   // Handle dismissing a person
-  const handleDismissPerson = (personId: string) => {
-    refs.processedPeopleIds.current.add(personId);
-    notificationQueue.dismiss(personId);
+  const handleDismissPerson = async (personId: string) => {
+    const notification = notificationQueue.queue.find(
+      (item) => item.unknown.id === personId,
+    );
+    if (notification) {
+      refs.processedPeopleIds.current.add(personId);
+      await unknownPersonHandler.handleDismissNotification(
+        notification,
+        notificationQueue.removeFromQueue,
+      );
+    }
   };
 
-  const stats = { totalFaces: 0, knownFaces: 0, unknownFaces: 0 };
-  const remoteStats = { totalFaces: 0, knownFaces: 0, unknownFaces: 0 };
+  // Calculate stats from recognition results
+  const stats = {
+    totalFaces: localFaceDetection.recognitionResults.length,
+    knownFaces: localFaceDetection.recognitionResults.filter(
+      (r) => !r.isUnknown,
+    ).length,
+    unknownFaces: localFaceDetection.recognitionResults.filter(
+      (r) => r.isUnknown,
+    ).length,
+  };
+
+  const remoteStats = {
+    totalFaces: remoteFaceDetection.recognitionResults.length,
+    knownFaces: remoteFaceDetection.recognitionResults.filter(
+      (r) => !r.isUnknown,
+    ).length,
+    unknownFaces: remoteFaceDetection.recognitionResults.filter(
+      (r) => r.isUnknown,
+    ).length,
+  };
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-gray-50">
@@ -381,7 +437,11 @@ export default function CameraPage() {
             onCallPeer={() => void peerConnection.callPeer()}
             onEndCall={peerConnection.endCall}
             isCameraActive={camera.isCameraActive}
-            onSetBrief={brief.briefDismissed ? () => brief.setShowPreMeetingBrief(true) : undefined}
+            onSetBrief={
+              brief.briefDismissed
+                ? () => brief.setShowPreMeetingBrief(true)
+                : undefined
+            }
             hasBrief={!!brief.parsedBrief}
           />
         </div>
@@ -419,9 +479,13 @@ export default function CameraPage() {
                 isCameraStarting={camera.isCameraStarting}
                 isModelsLoading={isModelsLoading}
                 localRecognitionEnabled={localRecognitionEnabled}
-                onToggleLocalRecognition={() => setLocalRecognitionEnabled(!localRecognitionEnabled)}
+                onToggleLocalRecognition={() =>
+                  setLocalRecognitionEnabled(!localRecognitionEnabled)
+                }
                 remoteRecognitionEnabled={remoteRecognitionEnabled}
-                onToggleRemoteRecognition={() => setRemoteRecognitionEnabled(!remoteRecognitionEnabled)}
+                onToggleRemoteRecognition={() =>
+                  setRemoteRecognitionEnabled(!remoteRecognitionEnabled)
+                }
                 settings={settings}
                 localIsDetecting={localFaceDetection.isDetecting}
                 remoteIsDetecting={remoteFaceDetection.isDetecting}
@@ -434,7 +498,12 @@ export default function CameraPage() {
                 showOverlay={settings.showOverlay}
                 onStartCamera={camera.startCamera}
                 onStopCamera={camera.stopCamera}
-                onToggleOverlay={() => handleSettingsChange({ ...settings, showOverlay: !settings.showOverlay })}
+                onToggleOverlay={() =>
+                  handleSettingsChange({
+                    ...settings,
+                    showOverlay: !settings.showOverlay,
+                  })
+                }
               />
 
               {/* Speech Recognition Controls */}
