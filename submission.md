@@ -22,7 +22,6 @@ We used Gemini API to analyze the video and audio
 
 Partner Technologies Used
 
-We used ASI:One from fetch.AI to find relevant agents to the conversation
-
+We used ASI:One from fetch.AI to find relevant agents to the conversation, used block's goose for some building
 
 Feedback for the organizers? (Cerebral Valley)
