@@ -15,6 +15,7 @@ import {
   findSimilarPendingUnknown,
   updatePendingUnknownCount,
   personToFloat32Arrays,
+  isDismissedPerson,
   type Person,
 } from "./face-database";
 import { preprocessAuto } from "./image-prepr";
@@ -119,6 +120,7 @@ export async function recognizeFaces(
 /**
  * Process unknown faces and add them to pending unknowns
  * Groups similar unknown faces together
+ * Skips faces that have been permanently dismissed
  *
  * @param input - Source video/canvas element
  * @param unknownFaces - Array of unknown detection results
@@ -131,6 +133,17 @@ export async function processUnknownFaces(
     if (!result.isUnknown) continue;
 
     const { face } = result;
+
+    // Check if this face has been permanently dismissed
+    const isDismissed = await isDismissedPerson(
+      face.descriptor,
+      DEFAULT_CONFIG.unknownThreshold,
+    );
+
+    if (isDismissed) {
+      // Skip this face - it's been permanently dismissed
+      continue;
+    }
 
     // Check if this unknown face is similar to any existing pending unknown
     const similarUnknownId = await findSimilarPendingUnknown(

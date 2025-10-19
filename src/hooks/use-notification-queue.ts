@@ -73,6 +73,13 @@ export function useNotificationQueue(refreshTrigger?: number) {
     removeFromQueue(unknownId);
   };
 
+  /**
+   * Clear the entire queue
+   */
+  const clearQueue = () => {
+    setQueue([]);
+  };
+
   return {
     queue,
     currentNotification: getCurrentNotification(),
@@ -81,5 +88,6 @@ export function useNotificationQueue(refreshTrigger?: number) {
     removeFromQueue,
     refresh,
     dismiss,
+    clearQueue,
   };
 }

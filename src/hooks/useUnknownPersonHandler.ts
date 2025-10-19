@@ -1,6 +1,6 @@
 import { useState, useCallback, type RefObject } from "react";
 import { toast } from "sonner";
-import { getDatabaseStats, removePendingUnknown, addOrUpdatePerson } from "~/lib/face-database";
+import { getDatabaseStats, removePendingUnknown, addOrUpdatePerson, addDismissedPerson } from "~/lib/face-database";
 import { capturePersonSamples, type CaptureProgress } from "~/lib/auto-capture";
 import type { NotificationQueueItem } from "~/hooks/use-notification-queue";
 
@@ -157,6 +157,10 @@ export function useUnknownPersonHandler({
       const unknownId = notification.unknown.id;
 
       try {
+        // Add to permanently dismissed list
+        const descriptor = new Float32Array(notification.unknown.faceDescriptor);
+        await addDismissedPerson(descriptor);
+        
         // Remove from pending unknowns and queue
         await removePendingUnknown(unknownId);
         removeFromQueue(unknownId);
@@ -168,7 +172,7 @@ export function useUnknownPersonHandler({
         // Refresh notification queue
         onRefreshQueue();
 
-        toast.info("Unknown person dismissed");
+        toast.info("Unknown person permanently dismissed");
       } catch (error) {
         console.error(
           "[UnknownPersonHandler] Error dismissing notification:",
@@ -183,16 +187,20 @@ export function useUnknownPersonHandler({
   const handleDismissAll = useCallback(
     async (
       allNotifications: NotificationQueueItem[],
-      removeFromQueue: (id: string) => void,
+      clearQueue: () => void,
     ) => {
       try {
         if (allNotifications.length === 0) return;
 
-        // Remove all pending unknowns
+        // Add all to permanently dismissed list and remove from pending unknowns
         for (const item of allNotifications) {
+          const descriptor = new Float32Array(item.unknown.faceDescriptor);
+          await addDismissedPerson(descriptor);
           await removePendingUnknown(item.unknown.id);
-          removeFromQueue(item.unknown.id);
         }
+
+        // Clear the entire queue at once
+        clearQueue();
 
         // Refresh database stats
         const stats = await getDatabaseStats();
@@ -202,7 +210,7 @@ export function useUnknownPersonHandler({
         onRefreshQueue();
 
         toast.info(
-          `Dismissed ${allNotifications.length} unknown ${allNotifications.length === 1 ? "person" : "people"}`,
+          `Permanently dismissed ${allNotifications.length} unknown ${allNotifications.length === 1 ? "person" : "people"}`,
         );
       } catch (error) {
         console.error(

@@ -390,6 +390,21 @@ export default function CameraPage() {
     }
   };
 
+  // Handle dismissing all people
+  const handleDismissAll = async () => {
+    if (notificationQueue.queue.length === 0) return;
+    
+    // Mark all as processed
+    notificationQueue.queue.forEach((item) => {
+      refs.processedPeopleIds.current.add(item.unknown.id);
+    });
+    
+    await unknownPersonHandler.handleDismissAll(
+      notificationQueue.queue,
+      notificationQueue.clearQueue,
+    );
+  };
+
   // Calculate stats from recognition results
   const stats = {
     totalFaces: localFaceDetection.recognitionResults.length,
@@ -578,6 +593,7 @@ export default function CameraPage() {
           expectedParticipants={meetingAttendance.quickAddOptions}
           onNamePerson={handleNamePerson}
           onDismissPerson={handleDismissPerson}
+          onDismissAll={handleDismissAll}
           cameraActive={camera.isCameraActive}
           videoRef={remoteVideoRef}
           panels={panels}

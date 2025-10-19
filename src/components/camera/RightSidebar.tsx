@@ -51,6 +51,7 @@ interface RightSidebarProps {
   expectedParticipants: string[];
   onNamePerson: (personId: string, name: string) => Promise<void>;
   onDismissPerson: (personId: string) => void;
+  onDismissAll?: () => Promise<void>;
   cameraActive: boolean;
   videoRef?: React.RefObject<HTMLVideoElement | null>;
 
@@ -73,6 +74,7 @@ export function RightSidebar({
   expectedParticipants,
   onNamePerson,
   onDismissPerson,
+  onDismissAll,
   cameraActive,
   videoRef,
   panels,
@@ -140,6 +142,7 @@ export function RightSidebar({
           detectedPeople={detectedPeople}
           onNamePerson={onNamePerson}
           onDismissPerson={onDismissPerson}
+          onDismissAll={onDismissAll}
         />
       </div>
     </div>

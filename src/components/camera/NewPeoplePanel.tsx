@@ -25,6 +25,7 @@ interface NewPeoplePanelProps {
   detectedPeople?: DetectedPerson[]; // Pass in detected people from parent
   onNamePerson?: (personId: string, name: string) => void; // Callback to name a person
   onDismissPerson?: (personId: string) => void; // Callback to dismiss a person
+  onDismissAll?: () => Promise<void>; // Callback to dismiss all people
   expectedParticipants?: string[]; // Expected participant names from pre-meeting brief
 }
 
@@ -36,6 +37,7 @@ export function NewPeoplePanel({
   detectedPeople: externalDetectedPeople,
   onNamePerson,
   onDismissPerson,
+  onDismissAll,
   expectedParticipants = [],
 }: NewPeoplePanelProps) {
   const [internalDetectedPeople, setInternalDetectedPeople] = useState<DetectedPerson[]>([]);
@@ -175,6 +177,19 @@ export function NewPeoplePanel({
         onToggleMinimize={onToggleMinimize}
       />
       <div className="flex-1 overflow-y-auto p-4">
+        {/* Dismiss All Button */}
+        {detectedPeople.length > 1 && onDismissAll && (
+          <div className="mb-3">
+            <Button
+              size="sm"
+              variant="destructive"
+              onClick={() => void onDismissAll()}
+              className="w-full"
+            >
+              Dismiss All ({detectedPeople.length})
+            </Button>
+          </div>
+        )}
         {error && (
           <div className="mb-3 flex items-center gap-2 rounded bg-red-100 p-2 text-xs text-red-700">
             <AlertCircle className="h-4 w-4" />
