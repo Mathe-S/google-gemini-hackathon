@@ -428,80 +428,70 @@ export default function CameraPage() {
 
   // Update camera header and connection data for the layout
   useEffect(() => {
-    setCameraHeaderData({
-      header: {
-        dbStats,
-        onSettingsClick: () => setShowSettings(true),
-        isInCall: peerConnection.isInCall,
-        actionItems: actionItemExtraction.result?.actionItems || [],
-        decisions: actionItemExtraction.result?.decisions || [],
-        isProcessing: actionItemExtraction.isExtracting,
-        onExportText: () =>
-          meetingIntelligence.exportAsText(
-            actionItemExtraction.result?.actionItems || [],
-            actionItemExtraction.result?.decisions || [],
-            meeting.meetingId,
-            sidebarParticipants,
-          ),
-        onEmailSummary: () =>
-          meetingIntelligence.emailSummary(
-            actionItemExtraction.result?.actionItems || [],
-            actionItemExtraction.result?.decisions || [],
-            meeting.meetingId,
-            sidebarParticipants,
-          ),
-        onCopySummary: () =>
-          void meetingIntelligence.copySummaryToClipboard(
-            actionItemExtraction.result?.actionItems || [],
-            actionItemExtraction.result?.decisions || [],
-            meeting.meetingId,
-            sidebarParticipants,
-          ),
-      },
-      connection: {
-        myPeerId: peerConnection.myPeerId,
-        peerConnectionState: peerConnection.peerConnectionState,
-        isInCall: peerConnection.isInCall,
-        remotePeerId: peerConnection.remotePeerId,
-        onRemotePeerIdChange: peerConnection.setRemotePeerId,
-        onCopyPeerId: peerConnection.copyPeerId,
-        onShareLink: peerConnection.shareLink,
-        onCallPeer: () => void peerConnection.callPeer(),
-        onEndCall: peerConnection.endCall,
-        isCameraActive: camera.isCameraActive,
-        onSetBrief: brief.briefDismissed
-          ? () => brief.setShowPreMeetingBrief(true)
-          : undefined,
-        hasBrief: !!brief.parsedBrief,
-      },
-    });
+  setCameraHeaderData({
+    header: {
+      dbStats,
+      onSettingsClick: () => setShowSettings(true),
+      isInCall: peerConnection.isInCall,
+      actionItems: actionItemExtraction.result?.actionItems || [],
+      decisions: actionItemExtraction.result?.decisions || [],
+      isProcessing: actionItemExtraction.isExtracting,
+      onExportText: () =>
+        meetingIntelligence.exportAsText(
+          actionItemExtraction.result?.actionItems || [],
+          actionItemExtraction.result?.decisions || [],
+          meeting.meetingId,
+          sidebarParticipants,
+        ),
+      onEmailSummary: () =>
+        meetingIntelligence.emailSummary(
+          actionItemExtraction.result?.actionItems || [],
+          actionItemExtraction.result?.decisions || [],
+          meeting.meetingId,
+          sidebarParticipants,
+        ),
+      onCopySummary: () =>
+        void meetingIntelligence.copySummaryToClipboard(
+          actionItemExtraction.result?.actionItems || [],
+          actionItemExtraction.result?.decisions || [],
+          meeting.meetingId,
+          sidebarParticipants,
+        ),
+    },
+    connection: {
+      myPeerId: peerConnection.myPeerId,
+      peerConnectionState: peerConnection.peerConnectionState,
+      isInCall: peerConnection.isInCall,
+      remotePeerId: peerConnection.remotePeerId,
+      onRemotePeerIdChange: peerConnection.setRemotePeerId,
+      onCopyPeerId: peerConnection.copyPeerId,
+      onShareLink: peerConnection.shareLink,
+      onCallPeer: () => void peerConnection.callPeer(),
+      onEndCall: peerConnection.endCall,
+      isCameraActive: camera.isCameraActive,
+      onSetBrief: brief.briefDismissed
+        ? () => brief.setShowPreMeetingBrief(true)
+        : undefined,
+      hasBrief: !!brief.parsedBrief,
+    },
+  });
 
-    // Clean up when component unmounts
-    return () => {
-      setCameraHeaderData(null);
-    };
-  }, [
-    dbStats,
-    peerConnection.isInCall,
-    peerConnection.myPeerId,
-    peerConnection.peerConnectionState,
-    peerConnection.remotePeerId,
-    peerConnection.setRemotePeerId,
-    peerConnection.copyPeerId,
-    peerConnection.shareLink,
-    peerConnection.callPeer,
-    peerConnection.endCall,
-    camera.isCameraActive,
-    brief.briefDismissed,
-    brief.parsedBrief,
-    brief.setShowPreMeetingBrief,
-    actionItemExtraction.result,
-    actionItemExtraction.isExtracting,
-    meeting.meetingId,
-    sidebarParticipants,
-    setCameraHeaderData,
-    meetingIntelligence,
-  ]);
+  return () => {
+    setCameraHeaderData(null);
+  };
+}, [
+
+  dbStats.peopleCount,
+  dbStats.pendingUnknownsCount,
+  peerConnection.isInCall,
+  peerConnection.myPeerId,
+  peerConnection.remotePeerId,
+  peerConnection.peerConnectionState,
+  camera.isCameraActive,
+  brief.briefDismissed,
+  actionItemExtraction.isExtracting,
+  meeting.meetingId,
+]);
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-gray-50">
