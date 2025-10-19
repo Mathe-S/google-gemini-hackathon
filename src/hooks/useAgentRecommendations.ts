@@ -116,7 +116,7 @@ export function useAgentRecommendations({
     [apiUrl, minTranscriptLength],
   );
 
-  // Analyze on interval
+  // Analyze on interval (primary mechanism)
   useEffect(() => {
     if (!serviceAvailable) return;
 
@@ -129,18 +129,8 @@ export function useAgentRecommendations({
     return () => clearInterval(interval);
   }, [transcript, pollInterval, analyzeTranscript, serviceAvailable]);
 
-  // Also analyze when transcript changes significantly
-  useEffect(() => {
-    if (!serviceAvailable || !transcript) return;
-
-    if (transcript === lastTranscriptRef.current) return;
-
-    const timeoutId = setTimeout(() => {
-      void analyzeTranscript(transcript);
-    }, 3000);
-
-    return () => clearTimeout(timeoutId);
-  }, [transcript, serviceAvailable, analyzeTranscript]);
+  // Note: Removed duplicate onChange effect - interval handles all updates
+  // The analyzeTranscript function already has throttling and deduplication
 
   return {
     agents,

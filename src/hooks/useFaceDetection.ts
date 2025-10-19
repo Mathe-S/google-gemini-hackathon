@@ -75,7 +75,7 @@ export function useFaceDetection({
         if (settings.showOverlay) {
           // Convert results to PersonInfo format
           const personsInfo: PersonInfo[] = results.map((r) => ({
-            name: r.isUnknown ? "Unknown" : r.person!.name,
+            name: r.isUnknown ? "Unknown" : (r.person?.name ?? "Unknown"),
             role: r.person?.role,
             company: r.person?.company,
             email: r.person?.email,

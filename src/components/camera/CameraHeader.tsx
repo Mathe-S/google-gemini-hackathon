@@ -13,7 +13,7 @@ interface CameraHeaderProps {
 export function CameraHeader({ dbStats, onSettingsClick }: CameraHeaderProps) {
   return (
     <div className="flex w-full max-w-4xl items-center justify-between">
-      <h1 className="text-4xl font-bold">Face Recognition Camera</h1>
+      <h1 className="text-4xl font-bold">Mesh</h1>
       <div className="flex gap-2">
         <Button variant="outline" onClick={onSettingsClick}>
           <Settings className="mr-2 h-4 w-4" />

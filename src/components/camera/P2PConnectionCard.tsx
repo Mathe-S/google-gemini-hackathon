@@ -31,8 +31,6 @@ export function P2PConnectionCard({
   onSetBrief,
   hasBrief,
 }: P2PConnectionCardProps) {
-  if (!myPeerId) return null;
-
   return (
     <Card className="w-full max-w-4xl p-4">
       <div className="flex flex-col gap-4">
@@ -63,7 +61,7 @@ export function P2PConnectionCard({
               </span>
             </div>
             <code className="font-mono text-lg text-cyan-600">
-              {myPeerId}
+              {myPeerId || "Initializing..."}
             </code>
           </div>
           <div className="flex gap-2">
@@ -90,20 +88,9 @@ export function P2PConnectionCard({
         {/* Call controls */}
         {!isInCall ? (
           <>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={remotePeerId}
-                onChange={(e) => onRemotePeerIdChange(e.target.value)}
-                placeholder="Enter peer ID to call (e.g., user-abc1234)"
-                className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm"
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    onCallPeer();
-                  }
-                }}
-              />
-              {onSetBrief && (
+            {/* Set Brief Button */}
+            {onSetBrief && (
+              <div className="flex gap-2">
                 <Button
                   onClick={onSetBrief}
                   variant="outline"
@@ -111,7 +98,35 @@ export function P2PConnectionCard({
                 >
                   {hasBrief ? "✓ Brief Set" : "🎯 Set Brief"}
                 </Button>
-              )}
+                {hasBrief && (
+                  <p className="text-xs text-green-600 flex items-center">
+                    Meeting brief configured
+                  </p>
+                )}
+              </div>
+            )}
+            
+            {/* Start Meeting / Call Section */}
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={remotePeerId}
+                onChange={(e) => onRemotePeerIdChange(e.target.value)}
+                placeholder="Enter peer ID to call"
+                className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    onCallPeer();
+                  }
+                }}
+              />
+              <Button
+                onClick={onCallPeer}
+                disabled={!remotePeerId || !isCameraActive}
+                className="bg-blue-600 hover:bg-blue-700"
+              >
+                🚀 Start Meeting
+              </Button>
               <Button
                 onClick={onCallPeer}
                 disabled={!remotePeerId || !isCameraActive}
@@ -120,11 +135,6 @@ export function P2PConnectionCard({
                 📞 Call
               </Button>
             </div>
-            {onSetBrief && !hasBrief && (
-              <p className="text-xs text-blue-600">
-                💡 Tip: Set a pre-meeting brief to get AI reminders during your call
-              </p>
-            )}
           </>
         ) : (
           <div className="flex items-center justify-between rounded-md bg-green-100 p-3">

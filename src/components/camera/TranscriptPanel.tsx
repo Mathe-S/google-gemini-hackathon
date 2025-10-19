@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { PanelHeader } from "./PanelHeader";
 import { MessageSquare } from "lucide-react";
+import { formatTime } from "~/lib/utils/formatting";
 
 export interface TranscriptMessage {
   userId: string;
@@ -101,10 +102,7 @@ export function TranscriptPanel({
         ) : (
           groupedMessages.map((msg, idx) => {
             const displayName = msg.isLocal ? localUserId : remoteUserId;
-            const time = new Date(msg.timestamp).toLocaleTimeString([], {
-              hour: "2-digit",
-              minute: "2-digit",
-            });
+            const time = formatTime(msg.timestamp);
 
             return (
               <div

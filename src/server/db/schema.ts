@@ -211,3 +211,31 @@ export const meetingContextTracking = createTable(
     index("meeting_context_change_idx").on(t.contextChange),
   ],
 );
+
+export const meetingAttendance = createTable(
+  "meeting_attendance",
+  (d) => ({
+    id: d.integer().primaryKey().generatedByDefaultAsIdentity(),
+    meetingId: d.varchar({ length: 256 }).notNull(),
+    personName: d.varchar({ length: 256 }).notNull(),
+    personFaceId: d.varchar({ length: 256 }), // Face database ID if known
+    wasExpected: d.boolean().notNull().default(false), // Was this person in the pre-meeting brief?
+    attended: d.boolean().notNull().default(false), // Was their face detected?
+    firstDetectedAt: d.timestamp({ withTimezone: true }), // When first detected in meeting
+    lastDetectedAt: d.timestamp({ withTimezone: true }), // When last detected
+    detectionCount: d.integer().default(0), // How many times detected
+    addedDuringMeeting: d.boolean().notNull().default(false), // Added after meeting started?
+    addedBy: d.varchar({ length: 256 }), // User who added them (if manual)
+    createdAt: d
+      .timestamp({ withTimezone: true })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
+  }),
+  (t) => [
+    index("meeting_attendance_meeting_id_idx").on(t.meetingId),
+    index("meeting_attendance_person_name_idx").on(t.personName),
+    index("meeting_attendance_attended_idx").on(t.attended),
+    index("meeting_attendance_was_expected_idx").on(t.wasExpected),
+  ],
+);

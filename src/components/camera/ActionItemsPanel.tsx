@@ -4,6 +4,7 @@ import { useState } from "react";
 import { PanelHeader } from "./PanelHeader";
 import { CheckSquare, Clock, AlertCircle, Users, Calendar, Sparkles } from "lucide-react";
 import type { ActionItem, Decision, NextMeeting } from "~/lib/action-item-extractor";
+import { formatDate, getPriorityColor, getConfidenceBadge } from "~/lib/utils/formatting";
 
 interface ActionItemsPanelProps {
   isMinimized: boolean;
@@ -36,45 +37,6 @@ export function ActionItemsPanel({
       }
       return newSet;
     });
-  };
-
-  const formatDate = (date: Date | null, text: string | null) => {
-    if (date) {
-      const today = new Date();
-      const tomorrow = new Date(today);
-      tomorrow.setDate(tomorrow.getDate() + 1);
-
-      if (date.toDateString() === today.toDateString()) {
-        return "Today";
-      } else if (date.toDateString() === tomorrow.toDateString()) {
-        return "Tomorrow";
-      } else {
-        return date.toLocaleDateString([], { month: "short", day: "numeric" });
-      }
-    }
-    return text || "No deadline";
-  };
-
-  const getPriorityColor = (priority: string) => {
-    switch (priority) {
-      case "high":
-        return "text-red-600 bg-red-50 border-red-200";
-      case "medium":
-        return "text-orange-600 bg-orange-50 border-orange-200";
-      case "low":
-        return "text-blue-600 bg-blue-50 border-blue-200";
-      default:
-        return "text-gray-600 bg-gray-50 border-gray-200";
-    }
-  };
-
-  const getConfidenceBadge = (confidence: string) => {
-    const colors = {
-      high: "bg-green-100 text-green-700",
-      medium: "bg-yellow-100 text-yellow-700",
-      low: "bg-gray-100 text-gray-600",
-    };
-    return colors[confidence as keyof typeof colors] || colors.low;
   };
 
   if (isMinimized) {

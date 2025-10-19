@@ -66,6 +66,13 @@ export function useNotificationQueue(refreshTrigger?: number) {
     void loadQueue();
   };
 
+  /**
+   * Dismiss a notification (remove from queue and UI)
+   */
+  const dismiss = (unknownId: string) => {
+    removeFromQueue(unknownId);
+  };
+
   return {
     queue,
     currentNotification: getCurrentNotification(),
@@ -73,5 +80,6 @@ export function useNotificationQueue(refreshTrigger?: number) {
     isLoading,
     removeFromQueue,
     refresh,
+    dismiss,
   };
 }

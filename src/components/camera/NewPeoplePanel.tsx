@@ -5,6 +5,7 @@ import { PanelHeader } from "./PanelHeader";
 import { Users, AlertCircle, Check, X } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
+import { formatTime } from "~/lib/utils/formatting";
 
 export interface DetectedPerson {
   id: string;
@@ -196,10 +197,7 @@ export function NewPeoplePanel({
         {detectedPeople.length > 0 && (
           <div className="space-y-3">
             {detectedPeople.map((person) => {
-              const time = new Date(person.timestamp).toLocaleTimeString([], {
-                hour: "2-digit",
-                minute: "2-digit",
-              });
+              const time = formatTime(person.timestamp);
               return (
                 <div
                   key={person.id}

@@ -13,6 +13,9 @@ export function useCamera(options: UseCameraOptions = {}) {
   const [error, setError] = useState<string | null>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
 
+  // Destructure callbacks to avoid dependency issues
+  const { onCameraStart, onCameraStop } = options;
+
   const startCamera = useCallback(async () => {
     try {
       setError(null);
@@ -39,7 +42,7 @@ export function useCamera(options: UseCameraOptions = {}) {
         setStream(mediaStream);
         setIsCameraActive(true);
         setIsCameraStarting(false);
-        options.onCameraStart?.();
+        onCameraStart?.();
       }
     } catch (err) {
       console.error("Error accessing camera:", err);
@@ -53,7 +56,7 @@ export function useCamera(options: UseCameraOptions = {}) {
         );
       }
     }
-  }, [options]);
+  }, [onCameraStart]);
 
   const stopCamera = useCallback(() => {
     console.log(
@@ -73,8 +76,8 @@ export function useCamera(options: UseCameraOptions = {}) {
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
-    options.onCameraStop?.();
-  }, [options]);
+    onCameraStop?.();
+  }, [onCameraStop]);
 
   return {
     videoRef,

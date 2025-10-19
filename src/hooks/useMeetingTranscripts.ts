@@ -21,6 +21,7 @@ interface UseMeetingTranscriptsOptions {
 
   // State setters
   addTranscriptMessage: (message: TranscriptMessage) => void;
+  updateLiveTranscript: (userId: string, text: string) => void;
 
   // Refs
   processedTranscriptIds: React.MutableRefObject<Set<string>>;
@@ -35,6 +36,7 @@ export function useMeetingTranscripts({
   transcriptHistory,
   liveTranscript,
   addTranscriptMessage,
+  updateLiveTranscript,
   processedTranscriptIds,
   lastTranscriptLength,
 }: UseMeetingTranscriptsOptions) {
@@ -85,19 +87,11 @@ export function useMeetingTranscripts({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [transcriptHistory, myPeerId, isInCall]); // Other deps are stable refs
 
-  // Update live transcript (non-final) - Add to panel AND send to remote
+  // Update live transcript (non-final) - Update existing message instead of adding new ones
   useEffect(() => {
     if (liveTranscript && liveTranscript.trim().length > 0) {
-      // Add/update live transcript in panel
-      const liveMessage: TranscriptMessage = {
-        userId: myPeerId,
-        text: liveTranscript,
-        timestamp: Date.now(),
-        isLocal: true,
-        isFinal: false,
-      };
-      
-      addTranscriptMessage(liveMessage);
+      // Update live transcript in panel (this will update existing or add new)
+      updateLiveTranscript(myPeerId, liveTranscript);
       
       // Send to remote peer if in call
       if (isInCall) {
@@ -105,7 +99,7 @@ export function useMeetingTranscripts({
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [liveTranscript, myPeerId, isInCall]); // transcriptSync and addTranscriptMessage are stable
+  }, [liveTranscript, myPeerId, isInCall]); // transcriptSync and updateLiveTranscript are stable
 
   return {
     fullTranscript,

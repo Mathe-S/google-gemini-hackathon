@@ -4,6 +4,7 @@
 
 import type { Participant } from "./action-item-extractor";
 import type { DetectedPerson } from "~/components/camera/NewPeoplePanel";
+import { generateMessageId as generateId } from "./utils/id-generators";
 
 /**
  * Convert parsed brief participants to Participant format for action item extraction
@@ -43,8 +44,8 @@ export function filterDetectedPeople(
 
 /**
  * Generate unique message ID for deduplication
+ * @deprecated Use generateMessageId from ~/lib/utils/id-generators instead
  */
 export function generateMessageId(userId: string, text: string, timestamp?: number): string {
-  const ts = timestamp ?? Date.now();
-  return `${userId}_${ts}_${text.substring(0, 20)}`;
+  return generateId(userId, text, timestamp);
 }

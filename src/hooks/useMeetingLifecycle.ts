@@ -16,6 +16,7 @@ interface UseMeetingLifecycleOptions {
   setMeetingId: (id: string) => void;
   fullTranscript: string;
   resetMeetingState: () => void;
+  onCallEnd?: () => void; // Callback when call ends (for showing summary modal)
 }
 
 export function useMeetingLifecycle({
@@ -28,6 +29,7 @@ export function useMeetingLifecycle({
   setMeetingId,
   fullTranscript,
   resetMeetingState,
+  onCallEnd,
 }: UseMeetingLifecycleOptions) {
   const { summarizeTranscript, isSaving } = useTranscriptSummarization();
 
@@ -56,15 +58,18 @@ export function useMeetingLifecycle({
     }
 
     try {
-      console.log("[Meeting] Saving meeting summary...");
+      console.log("[Meeting] Call ended, triggering summary modal...");
+      // Trigger the summary modal callback
+      onCallEnd?.();
+      
+      // Also save to database in background
       await summarizeTranscript(fullTranscript, meetingId);
-      toast.success("Meeting summary saved!");
+      console.log("[Meeting] Summary saved to database");
     } catch (error) {
       console.error("[Meeting] Error saving summary:", error);
       toast.error("Failed to save meeting summary");
-    } finally {
-      resetMeetingState();
     }
+    // Note: Don't reset state here - let the modal handle it when closed
   };
 
   return {

@@ -29,6 +29,10 @@ export function usePeerConnection({
     const peerId =
       urlPeerId ?? `user-${Math.random().toString(36).substring(2, 9)}`;
 
+    // Set peer ID immediately so UI shows it right away
+    setMyPeerId(peerId);
+    setPeerConnectionState("connecting");
+
     const newPeer = new Peer(peerId, {
       host: "0.peerjs.com",
       port: 443,
@@ -37,7 +41,7 @@ export function usePeerConnection({
     });
 
     newPeer.on("open", (id) => {
-      setMyPeerId(id);
+      setMyPeerId(id); 
       setPeerConnectionState("ready");
       console.log("[P2P] My peer ID is: " + id);
       window.history.replaceState({}, "", `?id=${id}`);

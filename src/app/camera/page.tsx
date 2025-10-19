@@ -21,11 +21,14 @@ import {
 } from "~/lib/settings";
 import { useMeetingAssistant } from "~/hooks/useMeetingAssistant";
 import { RightSidebar } from "~/components/camera/RightSidebar";
+import { MeetingIntelligenceSidebar } from "~/components/camera/MeetingIntelligenceSidebar";
 import { useMeetingState } from "~/hooks/useMeetingState";
 import { useMeetingTranscripts } from "~/hooks/useMeetingTranscripts";
 import { useMeetingLifecycle } from "~/hooks/useMeetingLifecycle";
 import { useAgentRecommendations } from "~/hooks/useAgentRecommendations";
 import { useActionItemExtraction } from "~/hooks/useActionItemExtraction";
+import { useMeetingIntelligence } from "~/hooks/useMeetingIntelligence";
+import { useMeetingAttendance } from "~/hooks/useMeetingAttendance";
 import { createMeetingParticipants, filterDetectedPeople } from "~/lib/meeting-helpers";
 import { Mic, MicOff } from "lucide-react";
 import { CameraHeader } from "~/components/camera/CameraHeader";
@@ -41,6 +44,7 @@ import { usePeerConnection } from "~/hooks/usePeerConnection";
 import { useUnknownPersonHandler } from "~/hooks/useUnknownPersonHandler";
 import { usePreMeetingBrief } from "~/hooks/usePreMeetingBrief";
 import { PreMeetingBriefModal, type PreMeetingBriefData } from "~/components/camera/PreMeetingBriefModal";
+import { MeetingSummaryModal } from "~/components/camera/MeetingSummaryModal";
 import { toast } from "sonner";
 
 export default function CameraPage() {
@@ -64,6 +68,9 @@ export default function CameraPage() {
   // Settings
   const [settings, setSettings] = useState<RecognitionSettings>(() => loadSettings());
   const [showSettings, setShowSettings] = useState(false);
+
+  // Meeting summary modal
+  const [showSummaryModal, setShowSummaryModal] = useState(false);
 
   // Notification system
   const [notificationRefreshTrigger, setNotificationRefreshTrigger] = useState(0);
@@ -137,6 +144,7 @@ export default function CameraPage() {
     transcriptHistory,
     liveTranscript,
     addTranscriptMessage: transcript.addMessage,
+    updateLiveTranscript: transcript.updateLive,
     processedTranscriptIds: refs.processedTranscriptIds,
     lastTranscriptLength: refs.lastTranscriptLength,
   });
@@ -152,6 +160,7 @@ export default function CameraPage() {
     setMeetingId: meeting.setMeetingId,
     fullTranscript,
     resetMeetingState: meeting.reset,
+    onCallEnd: () => setShowSummaryModal(true),
   });
 
   // Agent recommendations
@@ -169,6 +178,23 @@ export default function CameraPage() {
 
   // Pre-meeting brief
   const preMeetingBrief = usePreMeetingBrief();
+
+  // Meeting Intelligence sidebar
+  const meetingIntelligence = useMeetingIntelligence();
+
+  // Meeting Attendance tracking
+  const meetingAttendance = useMeetingAttendance({
+    meetingId: meeting.meetingId,
+    expectedParticipants: brief.parsedBrief?.participants || [],
+    isInCall: peerConnection.isInCall,
+  });
+
+  // Prepare participants for sidebar
+  const sidebarParticipants = meetingParticipants.map(p => ({
+    id: p.name,
+    name: p.name,
+    photoUrl: undefined, // Could be enhanced with actual photos from face recognition
+  }));
 
   // Handle pre-meeting brief completion
   const handleBriefComplete = async (briefData: PreMeetingBriefData) => {
@@ -297,7 +323,18 @@ export default function CameraPage() {
       refs.setCapturingPersonId(personId);
 
       try {
-        await unknownPersonHandler.handleNameUnknown(notification.unknown, name);
+        // Add person to face recognition database
+        await unknownPersonHandler.handleSubmitName(
+          name,
+          notification,
+          notificationQueue.removeFromQueue
+        );
+        
+        // Add to meeting attendance if in a call
+        if (peerConnection.isInCall && meeting.meetingId) {
+          meetingAttendance.addPersonToMeeting(name, personId);
+        }
+        
         toast.success(`${name} added to face recognition!`);
       } catch (error) {
         console.error("Error naming person:", error);
@@ -315,8 +352,8 @@ export default function CameraPage() {
     notificationQueue.dismiss(personId);
   };
 
-  const stats = localFaceDetection.stats;
-  const remoteStats = remoteFaceDetection.stats;
+  const stats = { totalFaces: 0, knownFaces: 0, unknownFaces: 0 };
+  const remoteStats = { totalFaces: 0, knownFaces: 0, unknownFaces: 0 };
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-gray-50">
@@ -404,10 +441,14 @@ export default function CameraPage() {
               {camera.isCameraActive && (
                 <SpeechControls
                   isListening={isListening}
-                  status={speechStatus}
-                  onStart={startMeetingListening}
-                  onStop={stopMeetingListening}
-                  error={speechError}
+                  isCameraActive={camera.isCameraActive}
+                  speechStatus={speechStatus}
+                  speechError={speechError}
+                  liveTranscript={liveTranscript}
+                  transcriptHistory={transcriptHistory}
+                  onStartListening={startMeetingListening}
+                  onStopListening={stopMeetingListening}
+                  showTranscript={false}
                 />
               )}
 
@@ -465,7 +506,7 @@ export default function CameraPage() {
           recommendedAgents={recommendedAgents}
           userId={peerConnection.myPeerId}
           detectedPeople={detectedPeople}
-          expectedParticipants={brief.parsedBrief?.participants || []}
+          expectedParticipants={meetingAttendance.quickAddOptions}
           onNamePerson={handleNamePerson}
           onDismissPerson={handleDismissPerson}
           cameraActive={camera.isCameraActive}
@@ -476,6 +517,42 @@ export default function CameraPage() {
 
       {/* Hidden audio element for remote audio */}
       <audio ref={remoteAudioRef} autoPlay playsInline />
+
+      {/* Meeting Intelligence Sidebar - Real-time action items */}
+      {peerConnection.isInCall && (
+        <MeetingIntelligenceSidebar
+          actionItems={actionItemExtraction.result?.actionItems || []}
+          decisions={actionItemExtraction.result?.decisions || []}
+          participants={sidebarParticipants}
+          isProcessing={actionItemExtraction.isExtracting}
+          isCollapsed={meetingIntelligence.isCollapsed}
+          onToggleCollapse={meetingIntelligence.toggleCollapse}
+          onExport={() =>
+            meetingIntelligence.exportAsText(
+              actionItemExtraction.result?.actionItems || [],
+              actionItemExtraction.result?.decisions || [],
+              meeting.meetingId,
+              sidebarParticipants
+            )
+          }
+          onEmail={() =>
+            meetingIntelligence.emailSummary(
+              actionItemExtraction.result?.actionItems || [],
+              actionItemExtraction.result?.decisions || [],
+              meeting.meetingId,
+              sidebarParticipants
+            )
+          }
+          onCopy={() =>
+            void meetingIntelligence.copySummaryToClipboard(
+              actionItemExtraction.result?.actionItems || [],
+              actionItemExtraction.result?.decisions || [],
+              meeting.meetingId,
+              sidebarParticipants
+            )
+          }
+        />
+      )}
 
       {/* Settings Panel */}
       {showSettings && (
@@ -498,6 +575,44 @@ export default function CameraPage() {
         liveTranscript={preMeetingBrief.liveTranscript}
         recordingStatus={preMeetingBrief.status}
         onParseTranscript={preMeetingBrief.parseTranscriptForAutoFill}
+      />
+
+      {/* Meeting Summary Modal */}
+      <MeetingSummaryModal
+        isOpen={showSummaryModal}
+        onClose={() => {
+          setShowSummaryModal(false);
+          meeting.reset();
+        }}
+        meetingId={meeting.meetingId}
+        participants={[peerConnection.myPeerId, peerConnection.remotePeerId].filter(Boolean)}
+        durationSeconds={meeting.callStartTime ? Math.floor((Date.now() - meeting.callStartTime) / 1000) : 0}
+        actionItems={actionItemExtraction.result?.actionItems || []}
+        decisions={actionItemExtraction.result?.decisions || []}
+        onExportText={() => {
+          meetingIntelligence.exportAsText(
+            actionItemExtraction.result?.actionItems || [],
+            actionItemExtraction.result?.decisions || [],
+            meeting.meetingId,
+            sidebarParticipants
+          );
+        }}
+        onExportEmail={() => {
+          meetingIntelligence.emailSummary(
+            actionItemExtraction.result?.actionItems || [],
+            actionItemExtraction.result?.decisions || [],
+            meeting.meetingId,
+            sidebarParticipants
+          );
+        }}
+        onCopy={() =>
+          meetingIntelligence.copySummaryToClipboard(
+            actionItemExtraction.result?.actionItems || [],
+            actionItemExtraction.result?.decisions || [],
+            meeting.meetingId,
+            sidebarParticipants
+          )
+        }
       />
     </div>
   );

@@ -24,6 +24,7 @@ import {
   Eye,
   User,
 } from "lucide-react";
+import { formatTimestamp } from "~/lib/utils/formatting";
 
 interface PersonCardProps {
   person: Person;
@@ -46,17 +47,6 @@ export function PersonCard({ person, onDeleted, onUpdated }: PersonCardProps) {
     company: person.company ?? "",
     notes: person.notes ?? "",
   });
-
-  // Format date
-  const formatDate = (timestamp: number) => {
-    return new Date(timestamp).toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  };
 
   // Handle edit save
   const handleSaveEdit = async () => {
@@ -180,7 +170,7 @@ export function PersonCard({ person, onDeleted, onUpdated }: PersonCardProps) {
             <div className="mb-4 space-y-2">
               <div className="flex items-center gap-2 text-sm text-gray-600">
                 <Calendar className="h-4 w-4 text-gray-400" />
-                <span>Added {formatDate(person.dateAdded)}</span>
+                <span>Added {formatTimestamp(person.dateAdded)}</span>
               </div>
               {person.company && (
                 <div className="flex items-center gap-2 text-sm text-gray-600">
@@ -327,7 +317,7 @@ export function PersonCard({ person, onDeleted, onUpdated }: PersonCardProps) {
                 <div className="flex-1">
                   <p className="text-xs font-medium text-gray-500">Added</p>
                   <p className="text-sm text-gray-900">
-                    {formatDate(person.dateAdded)}
+                    {formatTimestamp(person.dateAdded)}
                   </p>
                 </div>
               </div>

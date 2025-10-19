@@ -73,7 +73,7 @@ export function useRemoteFaceDetection({
 
         if (settings.showOverlay) {
           const personsInfo: PersonInfo[] = results.map((r) => ({
-            name: r.isUnknown ? "Unknown" : r.person!.name,
+            name: r.isUnknown ? "Unknown" : (r.person?.name ?? "Unknown"),
             role: r.person?.role,
             company: r.person?.company,
             email: r.person?.email,

@@ -5,17 +5,17 @@ interface StatsDisplayProps {
   isRemoteDetecting: boolean;
   isInCall: boolean;
   hasRemoteStream: boolean;
-  localStats: {
+  localStats?: {
     totalFaces: number;
     knownFaces: number;
     unknownFaces: number;
   };
-  remoteStats: {
+  remoteStats?: {
     totalFaces: number;
     knownFaces: number;
     unknownFaces: number;
   };
-  dbStats: {
+  dbStats?: {
     peopleCount: number;
     pendingUnknownsCount: number;
   };
@@ -50,17 +50,17 @@ export function StatsDisplay({
 
         <div className="flex items-center justify-between">
           <span className="font-medium">Faces Detected:</span>
-          <span>{localStats.totalFaces}</span>
+          <span>{localStats?.totalFaces ?? 0}</span>
         </div>
 
         <div className="flex items-center justify-between">
           <span className="font-medium">Known Faces:</span>
-          <span className="text-green-600">{localStats.knownFaces}</span>
+          <span className="text-green-600">{localStats?.knownFaces ?? 0}</span>
         </div>
 
         <div className="flex items-center justify-between">
           <span className="font-medium">Unknown Faces:</span>
-          <span className="text-red-600">{localStats.unknownFaces}</span>
+          <span className="text-red-600">{localStats?.unknownFaces ?? 0}</span>
         </div>
       </div>
 
@@ -81,17 +81,17 @@ export function StatsDisplay({
 
           <div className="flex items-center justify-between">
             <span className="font-medium">Faces Detected:</span>
-            <span>{remoteStats.totalFaces}</span>
+            <span>{remoteStats?.totalFaces ?? 0}</span>
           </div>
 
           <div className="flex items-center justify-between">
             <span className="font-medium">Known Faces:</span>
-            <span className="text-green-600">{remoteStats.knownFaces}</span>
+            <span className="text-green-600">{remoteStats?.knownFaces ?? 0}</span>
           </div>
 
           <div className="flex items-center justify-between">
             <span className="font-medium">Unknown Faces:</span>
-            <span className="text-red-600">{remoteStats.unknownFaces}</span>
+            <span className="text-red-600">{remoteStats?.unknownFaces ?? 0}</span>
           </div>
         </div>
       )}
@@ -105,11 +105,11 @@ export function StatsDisplay({
         </h4>
         <div className="flex items-center justify-between">
           <span className="font-medium">People in Database:</span>
-          <span>{dbStats.peopleCount}</span>
+          <span>{dbStats?.peopleCount ?? 0}</span>
         </div>
         <div className="flex items-center justify-between">
           <span className="font-medium">Pending Unknowns:</span>
-          <span>{dbStats.pendingUnknownsCount}</span>
+          <span>{dbStats?.pendingUnknownsCount ?? 0}</span>
         </div>
       </div>
     </div>

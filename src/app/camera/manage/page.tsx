@@ -64,10 +64,10 @@ export default function ManagePage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <Link href="/camera">
+            <Link href="/">
               <Button variant="outline" size="sm">
                 <ArrowLeft className="mr-2 h-4 w-4" />
-                Back to Camera
+                Back to Home
               </Button>
             </Link>
             <div>

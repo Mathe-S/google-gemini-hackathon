@@ -16,8 +16,8 @@ const routes = [
   },
   {
     href: "/camera/manage",
-    title: "Camera Management",
-    description: "Manage and configure your camera settings",
+    title: "People Management",
+    description: "Manage and configure your people",
     icon: "⚙️",
   },
   {

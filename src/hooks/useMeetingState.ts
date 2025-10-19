@@ -48,6 +48,33 @@ export function useMeetingState() {
     }
   }, []);
 
+  // Update live (non-final) transcript message without adding duplicates
+  const updateLiveTranscript = useCallback((userId: string, text: string) => {
+    setTranscriptMessages((prev) => {
+      // Find the last message from this user
+      const lastIndex = prev.length - 1;
+      if (lastIndex >= 0 && prev[lastIndex]!.userId === userId && prev[lastIndex]!.isLocal && !prev[lastIndex]!.isFinal) {
+        // Update existing live message
+        const updated = [...prev];
+        updated[lastIndex] = {
+          ...prev[lastIndex]!,
+          text,
+          timestamp: Date.now(),
+        };
+        return updated;
+      } else {
+        // Add new live message
+        return [...prev, {
+          userId,
+          text,
+          timestamp: Date.now(),
+          isLocal: true,
+          isFinal: false,
+        }];
+      }
+    });
+  }, []);
+
   const markItemComplete = useCallback((index: number) => {
     setCompletedItems((prev) => {
       const newSet = new Set(prev);
@@ -97,6 +124,7 @@ export function useMeetingState() {
       messages: transcriptMessages,
       setMessages: setTranscriptMessages,
       addMessage: addTranscriptMessage,
+      updateLive: updateLiveTranscript,
       isMuted,
       setIsMuted,
     },
