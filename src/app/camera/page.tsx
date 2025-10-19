@@ -1,12 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import Peer, { type MediaConnection } from "peerjs";
-import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { toast } from "sonner";
-import { Users, Settings, Share2, Copy } from "lucide-react";
 import {
   loadFaceDetectionModels,
   drawPersonInfoCards,
@@ -34,7 +31,12 @@ import {
 } from "~/lib/settings";
 import { AgentRecommender } from "~/components/AgentRecommender";
 import { useMeetingAssistant } from "~/hooks/useMeetingAssistant";
-import { LiveTranscript } from "~/components/meet/LiveTranscript";
+import { CameraHeader } from "~/components/camera/CameraHeader";
+import { P2PConnectionCard } from "~/components/camera/P2PConnectionCard";
+import { VideoDisplay } from "~/components/camera/VideoDisplay";
+import { CameraControls } from "~/components/camera/CameraControls";
+import { SpeechControls } from "~/components/camera/SpeechControls";
+import { StatsDisplay } from "~/components/camera/StatsDisplay";
 
 export default function CameraPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -829,125 +831,37 @@ export default function CameraPage() {
     toast.info("Call ended");
   };
 
+  const handleToggleOverlay = () => {
+    handleSettingsChange({
+      ...settings,
+      showOverlay: !settings.showOverlay,
+    });
+  };
+
   const stats = getRecognitionStats(recognitionResults);
   const remoteStats = getRecognitionStats(remoteRecognitionResults);
 
   return (
     <div className="container mx-auto p-8">
       <div className="flex flex-col items-center gap-6">
-        <div className="flex w-full max-w-4xl items-center justify-between">
-          <h1 className="text-4xl font-bold">Face Recognition Camera</h1>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setShowSettings(true)}>
-              <Settings className="mr-2 h-4 w-4" />
-              Settings
-            </Button>
-            <Link href="/camera/manage">
-              <Button variant="outline">
-                <Users className="mr-2 h-4 w-4" />
-                Manage People ({dbStats.peopleCount})
-              </Button>
-            </Link>
-          </div>
-        </div>
+        <CameraHeader
+          dbStats={dbStats}
+          onSettingsClick={() => setShowSettings(true)}
+        />
 
         {/* P2P Video Meeting Info */}
-        {myPeerId && (
-          <Card className="w-full max-w-4xl p-4">
-            <div className="flex flex-col gap-4">
-              <div className="flex items-center justify-between">
-                <div className="flex-1">
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                      Your Video Call ID:
-                    </p>
-                    <span
-                      className={`text-xs ${
-                        peerConnectionState === "connected"
-                          ? "text-green-600 dark:text-green-400"
-                          : peerConnectionState === "connecting"
-                            ? "text-yellow-600 dark:text-yellow-400"
-                            : peerConnectionState === "ready"
-                              ? "text-green-600 dark:text-green-400"
-                              : "text-gray-500"
-                      }`}
-                    >
-                      {peerConnectionState === "connected"
-                        ? "● In Call"
-                        : peerConnectionState === "connecting"
-                          ? "○ Connecting..."
-                          : peerConnectionState === "ready"
-                            ? "● Ready"
-                            : "○ Not Ready"}
-                    </span>
-                  </div>
-                  <code className="font-mono text-lg text-cyan-600 dark:text-cyan-400">
-                    {myPeerId}
-                  </code>
-                </div>
-                <div className="flex gap-2">
-                  <Button
-                    onClick={copyPeerId}
-                    size="sm"
-                    variant="outline"
-                    className="gap-2"
-                  >
-                    <Copy className="h-4 w-4" />
-                    Copy ID
-                  </Button>
-                  <Button
-                    onClick={shareLink}
-                    size="sm"
-                    className="gap-2 bg-purple-600 hover:bg-purple-700"
-                  >
-                    <Share2 className="h-4 w-4" />
-                    Share Link
-                  </Button>
-                </div>
-              </div>
-
-              {/* Call controls */}
-              {!isInCall ? (
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={remotePeerId}
-                    onChange={(e) => setRemotePeerId(e.target.value)}
-                    placeholder="Enter peer ID to call (e.g., user-abc1234)"
-                    className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        void callPeer();
-                      }
-                    }}
-                  />
-                  <Button
-                    onClick={() => void callPeer()}
-                    disabled={!remotePeerId || !isCameraActive}
-                    className="bg-green-600 hover:bg-green-700"
-                  >
-                    📞 Call
-                  </Button>
-                </div>
-              ) : (
-                <div className="flex items-center justify-between rounded-md bg-green-100 p-3 dark:bg-green-900">
-                  <span className="text-sm font-medium text-green-800 dark:text-green-200">
-                    Call Active
-                  </span>
-                  <Button onClick={endCall} size="sm" variant="destructive">
-                    📵 End Call
-                  </Button>
-                </div>
-              )}
-
-              <p className="text-xs text-gray-500 dark:text-gray-400">
-                {!isInCall
-                  ? "Share your ID or link, or enter someone's ID to call them directly."
-                  : "You are currently in a video call. The remote video will appear below."}
-              </p>
-            </div>
-          </Card>
-        )}
+        <P2PConnectionCard
+          myPeerId={myPeerId}
+          peerConnectionState={peerConnectionState}
+          isInCall={isInCall}
+          remotePeerId={remotePeerId}
+          onRemotePeerIdChange={setRemotePeerId}
+          onCopyPeerId={copyPeerId}
+          onShareLink={shareLink}
+          onCallPeer={() => void callPeer()}
+          onEndCall={endCall}
+          isCameraActive={isCameraActive}
+        />
 
         <Card className="w-full max-w-4xl p-6">
           <div className="flex flex-col gap-4">
@@ -969,286 +883,76 @@ export default function CameraPage() {
             <div
               className={`grid gap-4 ${isInCall && remoteStream ? "md:grid-cols-2" : "grid-cols-1"}`}
             >
-              {/* Camera and overlay container */}
-              <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-gray-900">
-                <video
-                  ref={videoRef}
-                  autoPlay
-                  playsInline
-                  muted
-                  className="h-full w-full object-cover"
-                />
-                {settings.showOverlay && localRecognitionEnabled && (
-                  <canvas
-                    ref={canvasRef}
-                    className="pointer-events-none absolute top-0 left-0 h-full w-full"
-                  />
-                )}
-                {!isCameraActive &&
-                  !error &&
-                  (isCameraStarting || isModelsLoading) && (
-                    <div className="absolute inset-0 flex items-center justify-center text-white">
-                      <p>
-                        {isModelsLoading
-                          ? "Loading models..."
-                          : "Loading camera..."}
-                      </p>
-                    </div>
-                  )}
-                <div className="absolute bottom-2 left-2 flex items-center gap-2">
-                  <span className="rounded-md bg-black/50 px-2 py-1 text-xs text-white">
-                    You
-                  </span>
-                  {localRecognitionEnabled && isDetecting && (
-                    <span className="rounded-md bg-green-500/70 px-2 py-1 text-xs text-white">
-                      🔍 Recognizing
-                    </span>
-                  )}
-                </div>
-                {/* Local Recognition Toggle */}
-                <div className="absolute top-2 right-2">
-                  <Button
-                    size="sm"
-                    variant={localRecognitionEnabled ? "default" : "outline"}
-                    onClick={() =>
-                      setLocalRecognitionEnabled(!localRecognitionEnabled)
-                    }
-                    className="bg-black/50 backdrop-blur-sm"
-                  >
-                    {localRecognitionEnabled ? "🔍 On" : "🔍 Off"}
-                  </Button>
-                </div>
-              </div>
+              {/* Local Video */}
+              <VideoDisplay
+                videoRef={videoRef}
+                canvasRef={canvasRef}
+                isCameraActive={isCameraActive}
+                isCameraStarting={isCameraStarting}
+                isModelsLoading={isModelsLoading}
+                isDetecting={isDetecting}
+                showOverlay={settings.showOverlay}
+                recognitionEnabled={localRecognitionEnabled}
+                onToggleRecognition={() =>
+                  setLocalRecognitionEnabled(!localRecognitionEnabled)
+                }
+                label="You"
+                error={error}
+              />
 
               {/* Remote Video */}
-              {isInCall && (
-                <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-gray-900">
-                  <video
-                    ref={remoteVideoRef}
-                    autoPlay
-                    playsInline
-                    className="h-full w-full object-cover"
-                  />
-                  {settings.showOverlay &&
-                    remoteRecognitionEnabled &&
-                    remoteStream && (
-                      <canvas
-                        ref={remoteCanvasRef}
-                        className="pointer-events-none absolute top-0 left-0 h-full w-full"
-                      />
-                    )}
-                  {!remoteStream && (
-                    <div className="absolute inset-0 flex items-center justify-center text-white">
-                      <p>Waiting for remote stream...</p>
-                    </div>
-                  )}
-                  <div className="absolute bottom-2 left-2 flex items-center gap-2">
-                    <span className="rounded-md bg-black/50 px-2 py-1 text-xs text-white">
-                      Remote
-                    </span>
-                    {remoteRecognitionEnabled && isRemoteDetecting && (
-                      <span className="rounded-md bg-green-500/70 px-2 py-1 text-xs text-white">
-                        🔍 Recognizing
-                      </span>
-                    )}
-                  </div>
-                  {/* Remote Recognition Toggle */}
-                  {remoteStream && (
-                    <div className="absolute top-2 right-2">
-                      <Button
-                        size="sm"
-                        variant={
-                          remoteRecognitionEnabled ? "default" : "outline"
-                        }
-                        onClick={() =>
-                          setRemoteRecognitionEnabled(!remoteRecognitionEnabled)
-                        }
-                        className="bg-black/50 backdrop-blur-sm"
-                      >
-                        {remoteRecognitionEnabled ? "🔍 On" : "🔍 Off"}
-                      </Button>
-                    </div>
-                  )}
-                </div>
+              {isInCall && remoteStream && (
+                <VideoDisplay
+                  videoRef={remoteVideoRef}
+                  canvasRef={remoteCanvasRef}
+                  isCameraActive={true}
+                  isCameraStarting={false}
+                  isModelsLoading={false}
+                  isDetecting={isRemoteDetecting}
+                  showOverlay={settings.showOverlay}
+                  recognitionEnabled={remoteRecognitionEnabled}
+                  onToggleRecognition={() =>
+                    setRemoteRecognitionEnabled(!remoteRecognitionEnabled)
+                  }
+                  label="Remote"
+                />
               )}
             </div>
 
-            {/* Controls */}
-            <div className="flex gap-4">
-              {!isCameraActive ? (
-                <Button
-                  onClick={startCamera}
-                  className="flex-1"
-                  disabled={!modelsLoaded}
-                >
-                  Start Camera
-                </Button>
-              ) : (
-                <>
-                  <Button
-                    onClick={stopCamera}
-                    variant="destructive"
-                    className="flex-1"
-                  >
-                    Stop Camera
-                  </Button>
-                  <Button
-                    onClick={() =>
-                      handleSettingsChange({
-                        ...settings,
-                        showOverlay: !settings.showOverlay,
-                      })
-                    }
-                    variant="outline"
-                    className="flex-1"
-                  >
-                    {settings.showOverlay ? "Hide Overlay" : "Show Overlay"}
-                  </Button>
-                </>
-              )}
-            </div>
+            {/* Camera Controls */}
+            <CameraControls
+              isCameraActive={isCameraActive}
+              modelsLoaded={modelsLoaded}
+              showOverlay={settings.showOverlay}
+              onStartCamera={startCamera}
+              onStopCamera={stopCamera}
+              onToggleOverlay={handleToggleOverlay}
+            />
 
             {/* Speech Recognition Controls */}
-            {isCameraActive && (
-              <div className="flex gap-4">
-                {!isListening ? (
-                  <Button
-                    onClick={startMeetingListening}
-                    className="flex-1 bg-emerald-600 hover:bg-emerald-700"
-                  >
-                    🎤 Start Listening
-                  </Button>
-                ) : (
-                  <Button
-                    onClick={stopMeetingListening}
-                    variant="destructive"
-                    className="flex-1"
-                  >
-                    ⏹️ Stop Listening
-                  </Button>
-                )}
-              </div>
-            )}
-
-            {/* Speech Error Display */}
-            {speechError && (
-              <div className="text- red-800 rounded-lg bg-red-100 p-3 text-sm dark:bg-red-900 dark:text-red-200">
-                {speechError}
-              </div>
-            )}
-
-            {/* Transcript Display - Using same component as /meet page */}
-            {isCameraActive && (
-              <div className="flex max-h-[400px] min-h-[200px] flex-col rounded-lg bg-gray-800 p-4">
-                <div className="mb-2 flex items-center justify-between">
-                  <h3 className="text-lg font-semibold text-cyan-400">
-                    Live Transcript
-                  </h3>
-                  {isListening && (
-                    <span className="animate-pulse text-xs text-emerald-400">
-                      ● Recording
-                    </span>
-                  )}
-                </div>
-                <LiveTranscript
-                  history={transcriptHistory}
-                  live={liveTranscript}
-                  status={speechStatus}
-                />
-              </div>
-            )}
+            <SpeechControls
+              isListening={isListening}
+              isCameraActive={isCameraActive}
+              speechStatus={speechStatus}
+              speechError={speechError}
+              liveTranscript={liveTranscript}
+              transcriptHistory={transcriptHistory}
+              onStartListening={startMeetingListening}
+              onStopListening={stopMeetingListening}
+            />
 
             {/* Status and statistics */}
-            {isCameraActive && modelsLoaded && (
-              <div className="grid gap-4 md:grid-cols-2">
-                {/* Local Camera Stats */}
-                <div className="space-y-2 rounded-lg bg-gray-100 p-4 text-sm dark:bg-gray-800">
-                  <h4 className="mb-2 font-semibold text-blue-600 dark:text-blue-400">
-                    Local Camera
-                  </h4>
-                  <div className="flex items-center justify-between">
-                    <span className="font-medium">Detection Status:</span>
-                    <span
-                      className={
-                        isDetecting ? "text-green-600" : "text-gray-600"
-                      }
-                    >
-                      {isDetecting ? "● Active" : "○ Inactive"}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="font-medium">Faces Detected:</span>
-                    <span>{stats.totalFaces}</span>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="font-medium">Known Faces:</span>
-                    <span className="text-green-600">{stats.knownFaces}</span>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="font-medium">Unknown Faces:</span>
-                    <span className="text-red-600">{stats.unknownFaces}</span>
-                  </div>
-                </div>
-
-                {/* Remote Camera Stats */}
-                {isInCall && remoteStream && (
-                  <div className="space-y-2 rounded-lg bg-gray-100 p-4 text-sm dark:bg-gray-800">
-                    <h4 className="mb-2 font-semibold text-purple-600 dark:text-purple-400">
-                      Remote Camera
-                    </h4>
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium">Detection Status:</span>
-                      <span
-                        className={
-                          isRemoteDetecting ? "text-green-600" : "text-gray-600"
-                        }
-                      >
-                        {isRemoteDetecting ? "● Active" : "○ Inactive"}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium">Faces Detected:</span>
-                      <span>{remoteStats.totalFaces}</span>
-                    </div>
-
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium">Known Faces:</span>
-                      <span className="text-green-600">
-                        {remoteStats.knownFaces}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium">Unknown Faces:</span>
-                      <span className="text-red-600">
-                        {remoteStats.unknownFaces}
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                {/* Database Stats - Full Width */}
-                <div
-                  className={`space-y-2 rounded-lg bg-blue-50 p-4 text-sm dark:bg-blue-900/20 ${isInCall && remoteStream ? "md:col-span-2" : ""}`}
-                >
-                  <h4 className="mb-2 font-semibold text-blue-700 dark:text-blue-300">
-                    Database
-                  </h4>
-                  <div className="flex items-center justify-between">
-                    <span className="font-medium">People in Database:</span>
-                    <span>{dbStats.peopleCount}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="font-medium">Pending Unknowns:</span>
-                    <span>{dbStats.pendingUnknownsCount}</span>
-                  </div>
-                </div>
-              </div>
-            )}
+            <StatsDisplay
+              isCameraActive={isCameraActive}
+              modelsLoaded={modelsLoaded}
+              isDetecting={isDetecting}
+              isRemoteDetecting={isRemoteDetecting}
+              isInCall={isInCall}
+              hasRemoteStream={!!remoteStream}
+              localStats={stats}
+              remoteStats={remoteStats}
+              dbStats={dbStats}
+            />
           </div>
         </Card>
 
