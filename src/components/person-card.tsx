@@ -25,7 +25,7 @@ import {
   User,
 } from "lucide-react";
 
-// Type for person from database
+// Type for person from database (with optional local data)
 export interface Person {
   id: string;
   name: string;
@@ -37,6 +37,8 @@ export interface Person {
   role: string | null;
   company: string | null;
   notes: string | null;
+  referenceImages?: string[]; // From local IndexedDB if available
+  hasLocalData?: boolean;
 }
 
 interface PersonCardProps {
@@ -148,16 +150,35 @@ export function PersonCard({ person, onDeleted, onUpdated }: PersonCardProps) {
     (person.company ?? "") !== "" ||
     (person.notes ?? "") !== "";
 
+  // Get primary image (first reference image from local data)
+  const primaryImage =
+    person.referenceImages && person.referenceImages.length > 0
+      ? person.referenceImages[0]
+      : null;
+
   return (
     <Card className="overflow-hidden transition-shadow hover:shadow-lg">
       {/* Image Section with Gradient Overlay */}
-      <div className="relative aspect-square bg-gradient-to-br from-blue-50 to-indigo-50">
-        <div className="flex h-full items-center justify-center">
-          <User className="h-20 w-20 text-gray-300" />
-        </div>
+      <div className="relative aspect-square bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-gray-800 dark:to-gray-900">
+        {primaryImage ? (
+          <div className="relative h-full w-full">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={primaryImage}
+              alt={person.name}
+              className="h-full w-full object-cover"
+            />
+            {/* Gradient Overlay for better text visibility */}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+          </div>
+        ) : (
+          <div className="flex h-full items-center justify-center">
+            <User className="h-20 w-20 text-gray-300" />
+          </div>
+        )}
 
         {/* Sample Count Badge */}
-        <div className="absolute top-3 right-3 flex items-center gap-2 rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-gray-700 shadow-md backdrop-blur-sm">
+        <div className="absolute top-3 right-3 flex items-center gap-2 rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-gray-700 shadow-md backdrop-blur-sm dark:bg-gray-800/90 dark:text-gray-200">
           <ImageIcon className="h-3 w-3" />
           {faceDescriptorCount}
         </div>

@@ -17,12 +17,9 @@ import {
   getRecognitionStats,
   type RecognitionResult,
 } from "~/lib/face-recognition-manager";
-import {
-  initDatabase,
-  getDatabaseStats,
-  removePendingUnknown,
-} from "~/lib/face-database";
+import { initDatabase, removePendingUnknown } from "~/lib/face-database";
 import { UnknownPersonNotification } from "~/components/unknown-person-notification";
+import { api } from "~/trpc/react";
 import { useNotificationQueue } from "~/hooks/use-notification-queue";
 import { capturePersonSamples, type CaptureProgress } from "~/lib/auto-capture";
 import { SettingsPanel } from "~/components/settings-panel";
@@ -60,10 +57,12 @@ export default function CameraPage() {
     RecognitionResult[]
   >([]);
   const [isDetecting, setIsDetecting] = useState(false);
-  const [dbStats, setDbStats] = useState({
-    peopleCount: 0,
-    pendingUnknownsCount: 0,
+
+  // Get people count from server
+  const { data: serverStats } = api.person.getStats.useQuery(undefined, {
+    refetchInterval: 5000, // Refresh every 5 seconds
   });
+  const peopleCount = serverStats?.peopleCount ?? 0;
 
   // Remote video face detection state
   const [remoteRecognitionResults, setRemoteRecognitionResults] = useState<
@@ -130,10 +129,6 @@ export default function CameraPage() {
         await loadFaceDetectionModels();
         setModelsLoaded(true);
         console.log("[Camera] Models loaded successfully");
-
-        // Get initial database stats
-        const stats = await getDatabaseStats();
-        setDbStats(stats);
       } catch (err) {
         console.error("[Camera] Error initializing:", err);
         setError(
@@ -375,13 +370,6 @@ export default function CameraPage() {
 
       setRecognitionResults(results);
 
-      // Update database stats periodically
-      if (Math.random() < 0.1) {
-        // 10% of the time
-        const stats = await getDatabaseStats();
-        setDbStats(stats);
-      }
-
       // Draw overlay on canvas
       const ctx = canvas.getContext("2d");
       if (ctx) {
@@ -479,13 +467,6 @@ export default function CameraPage() {
 
       setRemoteRecognitionResults(results);
 
-      // Update database stats periodically (less frequently than local)
-      if (Math.random() < 0.05) {
-        // 5% of the time
-        const stats = await getDatabaseStats();
-        setDbStats(stats);
-      }
-
       // Draw overlay on canvas
       const ctx = canvas.getContext("2d");
       if (ctx) {
@@ -554,10 +535,6 @@ export default function CameraPage() {
         await removePendingUnknown(unknownId);
         notificationQueue.removeFromQueue(unknownId);
 
-        // Refresh database stats
-        const stats = await getDatabaseStats();
-        setDbStats(stats);
-
         // Refresh notification queue
         setNotificationRefreshTrigger((prev) => prev + 1);
 
@@ -602,10 +579,6 @@ export default function CameraPage() {
       await removePendingUnknown(unknownId);
       notificationQueue.removeFromQueue(unknownId);
 
-      // Refresh database stats
-      const stats = await getDatabaseStats();
-      setDbStats(stats);
-
       // Refresh notification queue
       setNotificationRefreshTrigger((prev) => prev + 1);
 
@@ -630,10 +603,6 @@ export default function CameraPage() {
         notificationQueue.removeFromQueue(item.unknown.id);
       }
 
-      // Refresh database stats
-      const stats = await getDatabaseStats();
-      setDbStats(stats);
-
       // Refresh notification queue
       setNotificationRefreshTrigger((prev) => prev + 1);
 
@@ -646,12 +615,8 @@ export default function CameraPage() {
     }
   };
 
-  // Refresh notification queue when pending unknowns change
-  useEffect(() => {
-    if (dbStats.pendingUnknownsCount > 0) {
-      setNotificationRefreshTrigger((prev) => prev + 1);
-    }
-  }, [dbStats.pendingUnknownsCount]);
+  // Note: Notification queue is refreshed via notificationRefreshTrigger state
+  // which is updated when unknowns are added/removed
 
   // Handle settings changes
   const handleSettingsChange = (newSettings: RecognitionSettings) => {
@@ -845,7 +810,7 @@ export default function CameraPage() {
             <Link href="/camera/manage">
               <Button variant="outline">
                 <Users className="mr-2 h-4 w-4" />
-                Manage People ({dbStats.peopleCount})
+                Manage People ({peopleCount})
               </Button>
             </Link>
           </div>
@@ -1240,11 +1205,11 @@ export default function CameraPage() {
                   </h4>
                   <div className="flex items-center justify-between">
                     <span className="font-medium">People in Database:</span>
-                    <span>{dbStats.peopleCount}</span>
+                    <span>{peopleCount}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="font-medium">Pending Unknowns:</span>
-                    <span>{dbStats.pendingUnknownsCount}</span>
+                    <span>{notificationQueue.queue.length}</span>
                   </div>
                 </div>
               </div>
