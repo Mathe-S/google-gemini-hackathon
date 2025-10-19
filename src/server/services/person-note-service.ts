@@ -199,3 +199,109 @@ export async function migratePersonNotesFromTelegramUser(
     return false;
   }
 }
+
+/**
+ * Get person note by face database ID
+ *
+ * @param faceId - Face database ID from IndexedDB
+ * @param userId - Clerk user ID
+ * @returns Person note or null if not found
+ */
+export async function getPersonNoteByFaceId(faceId: string, userId: string) {
+  try {
+    return await db.query.personNotes.findFirst({
+      where: and(
+        eq(personNotes.personFaceId, faceId),
+        eq(personNotes.userId, userId)
+      ),
+    });
+  } catch (error) {
+    console.error("Error getting person note by face ID:", error);
+    return null;
+  }
+}
+
+/**
+ * Get person note by person name (for linking during face detection)
+ *
+ * @param personName - Person's name
+ * @param userId - Clerk user ID
+ * @returns Person note or null if not found
+ */
+export async function getPersonNoteByName(personName: string, userId: string) {
+  try {
+    const normalizedName = personName.trim();
+    return await db.query.personNotes.findFirst({
+      where: and(
+        eq(personNotes.userId, userId),
+        sql`LOWER(${personNotes.personName}) = LOWER(${normalizedName})`
+      ),
+    });
+  } catch (error) {
+    console.error("Error getting person note by name:", error);
+    return null;
+  }
+}
+
+/**
+ * Create or update person note from face recognition
+ * This links a face ID to a person note automatically
+ *
+ * @param personName - Person's name
+ * @param faceId - Face database ID
+ * @param userId - Clerk user ID
+ * @returns Person note with ID and content
+ */
+export async function createOrUpdatePersonNoteFromFace(
+  personName: string,
+  faceId: string,
+  userId: string
+): Promise<{ id: number; content: string; personName: string } | null> {
+  try {
+    const normalizedName = personName.trim();
+
+    // Check if note already exists for this person
+    const existingNote = await getPersonNoteByName(normalizedName, userId);
+
+    if (existingNote) {
+      // Update the face ID if not already set
+      if (!existingNote.personFaceId) {
+        await db
+          .update(personNotes)
+          .set({ personFaceId: faceId })
+          .where(eq(personNotes.id, existingNote.id));
+      }
+
+      return {
+        id: existingNote.id,
+        content: existingNote.content,
+        personName: existingNote.personName,
+      };
+    }
+
+    // Create new person note with face ID
+    const [newNote] = await db
+      .insert(personNotes)
+      .values({
+        userId,
+        personName: normalizedName,
+        personFaceId: faceId,
+        content: "",
+        noteType: "manual",
+      })
+      .returning();
+
+    if (!newNote) {
+      throw new Error("Failed to create person note");
+    }
+
+    return {
+      id: newNote.id,
+      content: newNote.content,
+      personName: newNote.personName,
+    };
+  } catch (error) {
+    console.error("Error creating or updating person note from face:", error);
+    return null;
+  }
+}

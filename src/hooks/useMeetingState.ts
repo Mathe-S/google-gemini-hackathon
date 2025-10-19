@@ -18,6 +18,7 @@ export function useMeetingState() {
   const [isTranscriptMinimized, setIsTranscriptMinimized] = useState(false);
   const [isAgentsMinimized, setIsAgentsMinimized] = useState(false);
   const [isNewPeopleMinimized, setIsNewPeopleMinimized] = useState(false);
+  const [isRecognizedPeopleMinimized, setIsRecognizedPeopleMinimized] = useState(false);
   const [isRemindersMinimized, setIsRemindersMinimized] = useState(false);
   const [isActionItemsMinimized, setIsActionItemsMinimized] = useState(false);
 
@@ -103,6 +104,7 @@ export function useMeetingState() {
       transcript: { isMinimized: isTranscriptMinimized, setIsMinimized: setIsTranscriptMinimized },
       agents: { isMinimized: isAgentsMinimized, setIsMinimized: setIsAgentsMinimized },
       newPeople: { isMinimized: isNewPeopleMinimized, setIsMinimized: setIsNewPeopleMinimized },
+      recognizedPeople: { isMinimized: isRecognizedPeopleMinimized, setIsMinimized: setIsRecognizedPeopleMinimized },
       reminders: { isMinimized: isRemindersMinimized, setIsMinimized: setIsRemindersMinimized },
       actionItems: { isMinimized: isActionItemsMinimized, setIsMinimized: setIsActionItemsMinimized },
     },
