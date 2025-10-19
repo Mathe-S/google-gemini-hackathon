@@ -17,7 +17,15 @@ import { api } from "~/trpc/react";
  */
 export function UserSyncProvider({ children }: { children: React.ReactNode }) {
   const { isLoaded, isSignedIn, user } = useUser();
-  const syncUser = api.user.syncCurrentUser.useMutation();
+  const syncUser = api.user.syncCurrentUser.useMutation({
+    onError: (error) => {
+      console.error("[UserSyncProvider] Failed to sync user:", error);
+      // Don't throw - allow the app to continue working even if sync fails
+    },
+    onSuccess: () => {
+      console.log("[UserSyncProvider] User synced successfully");
+    },
+  });
   const hasSynced = useRef(false);
 
   useEffect(() => {
@@ -27,7 +35,8 @@ export function UserSyncProvider({ children }: { children: React.ReactNode }) {
       isSignedIn &&
       user &&
       !hasSynced.current &&
-      !syncUser.isSuccess
+      !syncUser.isSuccess &&
+      !syncUser.isError
     ) {
       hasSynced.current = true;
       syncUser.mutate();

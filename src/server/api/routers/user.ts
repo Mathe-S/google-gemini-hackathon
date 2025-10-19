@@ -27,32 +27,70 @@ export const userRouter = createTRPCRouter({
    * This is called automatically when a user first accesses the app
    */
   syncCurrentUser: protectedProcedure.mutation(async ({ ctx }) => {
-    // Check if user already exists in the database
-    const existingUser = await ctx.db.query.users.findFirst({
-      where: eq(users.id, ctx.userId),
-    });
+    try {
+      console.log("[syncCurrentUser] Starting sync for user:", ctx.userId);
+      
+      // Check if user already exists in the database
+      const existingUser = await ctx.db.query.users.findFirst({
+        where: eq(users.id, ctx.userId),
+      });
 
-    if (existingUser) {
-      return existingUser;
-    }
+      if (existingUser) {
+        console.log("[syncCurrentUser] User already exists in database");
+        return existingUser;
+      }
 
-    // Fetch user data from Clerk
-    const client = await clerkClient();
-    const clerkUser = await client.users.getUser(ctx.userId);
+      console.log("[syncCurrentUser] User not found, fetching from Clerk...");
+      
+      // Fetch user data from Clerk
+      const client = await clerkClient();
+      const clerkUser = await client.users.getUser(ctx.userId);
 
-    // Insert the user into the database
-    const [newUser] = await ctx.db
-      .insert(users)
-      .values({
+      console.log("[syncCurrentUser] Clerk user data:", {
         id: clerkUser.id,
-        email: clerkUser.emailAddresses[0]?.emailAddress ?? "",
-        firstName: clerkUser.firstName ?? null,
-        lastName: clerkUser.lastName ?? null,
-        imageUrl: clerkUser.imageUrl ?? null,
-      })
-      .returning();
+        emailCount: clerkUser.emailAddresses.length,
+        hasFirstName: !!clerkUser.firstName,
+        hasLastName: !!clerkUser.lastName,
+      });
 
-    return newUser;
+      // Get primary email address
+      const primaryEmail = clerkUser.emailAddresses.find(
+        (email) => email.id === clerkUser.primaryEmailAddressId
+      );
+      const emailAddress = primaryEmail?.emailAddress ?? 
+                          clerkUser.emailAddresses[0]?.emailAddress ?? 
+                          "";
+
+      if (!emailAddress) {
+        console.error("[syncCurrentUser] No email address found for user");
+        throw new Error("User has no email address");
+      }
+
+      console.log("[syncCurrentUser] Inserting user into database...");
+
+      // Insert the user into the database
+      const [newUser] = await ctx.db
+        .insert(users)
+        .values({
+          id: clerkUser.id,
+          email: emailAddress,
+          firstName: clerkUser.firstName ?? null,
+          lastName: clerkUser.lastName ?? null,
+          imageUrl: clerkUser.imageUrl ?? null,
+        })
+        .returning();
+
+      console.log("[syncCurrentUser] User successfully synced:", newUser?.id);
+      return newUser;
+    } catch (error) {
+      console.error("[syncCurrentUser] Error syncing user:", error);
+      console.error("[syncCurrentUser] Error details:", {
+        name: error instanceof Error ? error.name : "Unknown",
+        message: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+      });
+      throw error;
+    }
   }),
 
   /**
