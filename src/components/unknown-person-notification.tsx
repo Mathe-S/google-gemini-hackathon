@@ -84,18 +84,18 @@ export function UnknownPersonNotification({
       <div className="p-4">
         {/* Face Image */}
         <div className="mb-4 flex justify-center">
-          <div className="relative h-40 w-40">
+          <div className="relative h-40 w-40 overflow-hidden rounded-lg">
             <Image
               src={croppedImage}
               alt="Unknown person"
               width={160}
               height={160}
-              className="rounded-lg border-2 border-gray-300 object-cover dark:border-gray-600"
+              className="h-full w-full rounded-lg border-2 border-gray-300 object-cover dark:border-gray-600"
             />
             {isCapturing && (
-              <div className="bg-opacity-50 absolute inset-0 flex items-center justify-center rounded-lg bg-black">
+              <div className="absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-black/70">
                 <div className="text-center">
-                  <div className="mb-2 h-8 w-8 animate-spin rounded-full border-4 border-white border-t-transparent"></div>
+                  <div className="mx-auto mb-2 h-8 w-8 animate-spin rounded-full border-4 border-white border-t-transparent"></div>
                   <p className="text-xs font-medium text-white">Capturing...</p>
                 </div>
               </div>

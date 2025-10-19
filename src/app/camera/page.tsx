@@ -43,6 +43,12 @@ export default function CameraPage() {
   const animationFrameRef = useRef<number | undefined>(undefined);
   const detectionIntervalRef = useRef<NodeJS.Timeout | undefined>(undefined);
 
+  // Remote video refs for face recognition
+  const remoteCanvasRef = useRef<HTMLCanvasElement>(null);
+  const remoteDetectionIntervalRef = useRef<NodeJS.Timeout | undefined>(
+    undefined,
+  );
+
   const [isCameraActive, setIsCameraActive] = useState(false);
   const [isCameraStarting, setIsCameraStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,6 +65,17 @@ export default function CameraPage() {
     peopleCount: 0,
     pendingUnknownsCount: 0,
   });
+
+  // Remote video face detection state
+  const [remoteRecognitionResults, setRemoteRecognitionResults] = useState<
+    RecognitionResult[]
+  >([]);
+  const [isRemoteDetecting, setIsRemoteDetecting] = useState(false);
+
+  // Recognition toggles
+  const [localRecognitionEnabled, setLocalRecognitionEnabled] = useState(true);
+  const [remoteRecognitionEnabled, setRemoteRecognitionEnabled] =
+    useState(true);
 
   // Settings
   const [settings, setSettings] = useState<RecognitionSettings>(() =>
@@ -212,7 +229,7 @@ export default function CameraPage() {
     };
   }, [stream]);
 
-  // Update canvas size to match video
+  // Update canvas size to match local video
   useEffect(() => {
     if (videoRef.current && canvasRef.current) {
       const updateCanvasSize = () => {
@@ -230,6 +247,25 @@ export default function CameraPage() {
         video.removeEventListener("loadedmetadata", updateCanvasSize);
     }
   }, []);
+
+  // Update canvas size to match remote video
+  useEffect(() => {
+    if (remoteVideoRef.current && remoteCanvasRef.current) {
+      const updateRemoteCanvasSize = () => {
+        const video = remoteVideoRef.current;
+        const canvas = remoteCanvasRef.current;
+        if (video && canvas) {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+        }
+      };
+
+      const video = remoteVideoRef.current;
+      video.addEventListener("loadedmetadata", updateRemoteCanvasSize);
+      return () =>
+        video.removeEventListener("loadedmetadata", updateRemoteCanvasSize);
+    }
+  }, [remoteStream]);
 
   const startCamera = async () => {
     try {
@@ -284,15 +320,15 @@ export default function CameraPage() {
   };
 
   const startFaceDetection = () => {
-    if (!modelsLoaded || !videoRef.current) {
+    if (!modelsLoaded || !videoRef.current || !localRecognitionEnabled) {
       console.warn(
-        "[Camera] Cannot start detection: models not loaded or video not ready",
+        "[Camera] Cannot start detection: models not loaded, video not ready, or disabled",
       );
       return;
     }
 
     setIsDetecting(true);
-    console.log("[Camera] Starting face detection");
+    console.log("[Camera] Starting local face detection");
 
     // Run face detection at intervals
     detectionIntervalRef.current = setInterval(() => {
@@ -320,6 +356,8 @@ export default function CameraPage() {
   };
 
   const detectAndRecognizeFaces = async () => {
+    if (!localRecognitionEnabled) return;
+
     const video = videoRef.current;
     const canvas = canvasRef.current;
 
@@ -370,7 +408,110 @@ export default function CameraPage() {
         }
       }
     } catch (err) {
-      console.error("[Camera] Error during face detection:", err);
+      console.error("[Camera] Error during local face detection:", err);
+    }
+  };
+
+  // Remote video face detection functions
+  const startRemoteFaceDetection = () => {
+    if (
+      !modelsLoaded ||
+      !remoteVideoRef.current ||
+      !remoteRecognitionEnabled ||
+      !remoteStream
+    ) {
+      console.warn(
+        "[Camera] Cannot start remote detection: models not loaded, video not ready, or disabled",
+      );
+      return;
+    }
+
+    setIsRemoteDetecting(true);
+    console.log("[Camera] Starting remote face detection");
+
+    // Start with a staggered delay (500ms after local) for performance
+    setTimeout(() => {
+      remoteDetectionIntervalRef.current = setInterval(() => {
+        void detectAndRecognizeRemoteFaces();
+      }, settings.detectionInterval * 1.5); // Slightly slower rate for remote
+    }, 500);
+  };
+
+  const stopRemoteFaceDetection = () => {
+    setIsRemoteDetecting(false);
+    if (remoteDetectionIntervalRef.current) {
+      clearInterval(remoteDetectionIntervalRef.current);
+    }
+    setRemoteRecognitionResults([]);
+
+    // Clear canvas
+    if (remoteCanvasRef.current) {
+      const ctx = remoteCanvasRef.current.getContext("2d");
+      if (ctx) {
+        ctx.clearRect(
+          0,
+          0,
+          remoteCanvasRef.current.width,
+          remoteCanvasRef.current.height,
+        );
+      }
+    }
+  };
+
+  const detectAndRecognizeRemoteFaces = async () => {
+    if (!remoteRecognitionEnabled) return;
+
+    const video = remoteVideoRef.current;
+    const canvas = remoteCanvasRef.current;
+
+    if (!video || !canvas || video.readyState !== 4) {
+      return;
+    }
+
+    try {
+      // Recognize faces in the remote video frame
+      const results = await recognizeAndProcessFaces(video, {
+        detectionMinConfidence: 0.5,
+        matchThreshold: settings.matchThreshold,
+        maxFaces: 10,
+      });
+
+      setRemoteRecognitionResults(results);
+
+      // Update database stats periodically (less frequently than local)
+      if (Math.random() < 0.05) {
+        // 5% of the time
+        const stats = await getDatabaseStats();
+        setDbStats(stats);
+      }
+
+      // Draw overlay on canvas
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        if (settings.showOverlay) {
+          // Convert results to PersonInfo format
+          const personsInfo: PersonInfo[] = results.map((r) => ({
+            name: formatRecognitionResult(r),
+            role: r.person?.role,
+            company: r.person?.company,
+            email: r.person?.email,
+            phone: r.person?.phone,
+            notes: r.person?.notes,
+            confidence: r.confidence,
+            isUnknown: r.isUnknown,
+          }));
+
+          drawPersonInfoCards(
+            canvas,
+            results.map((r) => r.face),
+            personsInfo,
+          );
+        }
+      }
+    } catch (err) {
+      console.error("[Camera] Error during remote face detection:", err);
     }
   };
 
@@ -548,6 +689,49 @@ export default function CameraPage() {
     toast.success("Settings reset to defaults");
   };
 
+  // Manage local face detection based on toggle
+  useEffect(() => {
+    if (
+      localRecognitionEnabled &&
+      modelsLoaded &&
+      isCameraActive &&
+      !isDetecting
+    ) {
+      startFaceDetection();
+    } else if (!localRecognitionEnabled && isDetecting) {
+      stopFaceDetection();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [localRecognitionEnabled, modelsLoaded, isCameraActive]);
+
+  // Manage remote face detection based on toggle and stream availability
+  useEffect(() => {
+    if (
+      remoteRecognitionEnabled &&
+      modelsLoaded &&
+      remoteStream &&
+      !isRemoteDetecting
+    ) {
+      // Wait a bit for video element to be ready
+      setTimeout(() => {
+        startRemoteFaceDetection();
+      }, 1000);
+    } else if (
+      (!remoteRecognitionEnabled || !remoteStream) &&
+      isRemoteDetecting
+    ) {
+      stopRemoteFaceDetection();
+    }
+
+    // Cleanup when remote stream ends
+    return () => {
+      if (!remoteStream && isRemoteDetecting) {
+        stopRemoteFaceDetection();
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [remoteRecognitionEnabled, modelsLoaded, remoteStream]);
+
   // Start camera when component mounts and models are loaded
   useEffect(() => {
     if (modelsLoaded && !isCameraActive && !isModelsLoading) {
@@ -560,6 +744,7 @@ export default function CameraPage() {
         stream.getTracks().forEach((track) => track.stop());
       }
       stopFaceDetection();
+      stopRemoteFaceDetection();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modelsLoaded]);
@@ -642,6 +827,7 @@ export default function CameraPage() {
   };
 
   const stats = getRecognitionStats(recognitionResults);
+  const remoteStats = getRecognitionStats(remoteRecognitionResults);
 
   return (
     <div className="container mx-auto p-8">
@@ -789,10 +975,10 @@ export default function CameraPage() {
                   muted
                   className="h-full w-full object-cover"
                 />
-                {settings.showOverlay && (
+                {settings.showOverlay && localRecognitionEnabled && (
                   <canvas
                     ref={canvasRef}
-                    className="absolute top-0 left-0 h-full w-full"
+                    className="pointer-events-none absolute top-0 left-0 h-full w-full"
                   />
                 )}
                 {!isCameraActive &&
@@ -806,8 +992,28 @@ export default function CameraPage() {
                       </p>
                     </div>
                   )}
-                <div className="absolute bottom-2 left-2 rounded-md bg-black/50 px-2 py-1 text-xs text-white">
-                  You
+                <div className="absolute bottom-2 left-2 flex items-center gap-2">
+                  <span className="rounded-md bg-black/50 px-2 py-1 text-xs text-white">
+                    You
+                  </span>
+                  {localRecognitionEnabled && isDetecting && (
+                    <span className="rounded-md bg-green-500/70 px-2 py-1 text-xs text-white">
+                      🔍 Recognizing
+                    </span>
+                  )}
+                </div>
+                {/* Local Recognition Toggle */}
+                <div className="absolute top-2 right-2">
+                  <Button
+                    size="sm"
+                    variant={localRecognitionEnabled ? "default" : "outline"}
+                    onClick={() =>
+                      setLocalRecognitionEnabled(!localRecognitionEnabled)
+                    }
+                    className="bg-black/50 backdrop-blur-sm"
+                  >
+                    {localRecognitionEnabled ? "🔍 On" : "🔍 Off"}
+                  </Button>
                 </div>
               </div>
 
@@ -820,14 +1026,46 @@ export default function CameraPage() {
                     playsInline
                     className="h-full w-full object-cover"
                   />
+                  {settings.showOverlay &&
+                    remoteRecognitionEnabled &&
+                    remoteStream && (
+                      <canvas
+                        ref={remoteCanvasRef}
+                        className="pointer-events-none absolute top-0 left-0 h-full w-full"
+                      />
+                    )}
                   {!remoteStream && (
                     <div className="absolute inset-0 flex items-center justify-center text-white">
                       <p>Waiting for remote stream...</p>
                     </div>
                   )}
-                  <div className="absolute bottom-2 left-2 rounded-md bg-black/50 px-2 py-1 text-xs text-white">
-                    Remote
+                  <div className="absolute bottom-2 left-2 flex items-center gap-2">
+                    <span className="rounded-md bg-black/50 px-2 py-1 text-xs text-white">
+                      Remote
+                    </span>
+                    {remoteRecognitionEnabled && isRemoteDetecting && (
+                      <span className="rounded-md bg-green-500/70 px-2 py-1 text-xs text-white">
+                        🔍 Recognizing
+                      </span>
+                    )}
                   </div>
+                  {/* Remote Recognition Toggle */}
+                  {remoteStream && (
+                    <div className="absolute top-2 right-2">
+                      <Button
+                        size="sm"
+                        variant={
+                          remoteRecognitionEnabled ? "default" : "outline"
+                        }
+                        onClick={() =>
+                          setRemoteRecognitionEnabled(!remoteRecognitionEnabled)
+                        }
+                        className="bg-black/50 backdrop-blur-sm"
+                      >
+                        {remoteRecognitionEnabled ? "🔍 On" : "🔍 Off"}
+                      </Button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -919,32 +1157,84 @@ export default function CameraPage() {
 
             {/* Status and statistics */}
             {isCameraActive && modelsLoaded && (
-              <div className="space-y-2 rounded-lg bg-gray-100 p-4 text-sm dark:bg-gray-800">
-                <div className="flex items-center justify-between">
-                  <span className="font-medium">Detection Status:</span>
-                  <span
-                    className={isDetecting ? "text-green-600" : "text-gray-600"}
-                  >
-                    {isDetecting ? "● Active" : "○ Inactive"}
-                  </span>
+              <div className="grid gap-4 md:grid-cols-2">
+                {/* Local Camera Stats */}
+                <div className="space-y-2 rounded-lg bg-gray-100 p-4 text-sm dark:bg-gray-800">
+                  <h4 className="mb-2 font-semibold text-blue-600 dark:text-blue-400">
+                    Local Camera
+                  </h4>
+                  <div className="flex items-center justify-between">
+                    <span className="font-medium">Detection Status:</span>
+                    <span
+                      className={
+                        isDetecting ? "text-green-600" : "text-gray-600"
+                      }
+                    >
+                      {isDetecting ? "● Active" : "○ Inactive"}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <span className="font-medium">Faces Detected:</span>
+                    <span>{stats.totalFaces}</span>
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <span className="font-medium">Known Faces:</span>
+                    <span className="text-green-600">{stats.knownFaces}</span>
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <span className="font-medium">Unknown Faces:</span>
+                    <span className="text-red-600">{stats.unknownFaces}</span>
+                  </div>
                 </div>
 
-                <div className="flex items-center justify-between">
-                  <span className="font-medium">Faces Detected:</span>
-                  <span>{stats.totalFaces}</span>
-                </div>
+                {/* Remote Camera Stats */}
+                {isInCall && remoteStream && (
+                  <div className="space-y-2 rounded-lg bg-gray-100 p-4 text-sm dark:bg-gray-800">
+                    <h4 className="mb-2 font-semibold text-purple-600 dark:text-purple-400">
+                      Remote Camera
+                    </h4>
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium">Detection Status:</span>
+                      <span
+                        className={
+                          isRemoteDetecting ? "text-green-600" : "text-gray-600"
+                        }
+                      >
+                        {isRemoteDetecting ? "● Active" : "○ Inactive"}
+                      </span>
+                    </div>
 
-                <div className="flex items-center justify-between">
-                  <span className="font-medium">Known Faces:</span>
-                  <span className="text-green-600">{stats.knownFaces}</span>
-                </div>
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium">Faces Detected:</span>
+                      <span>{remoteStats.totalFaces}</span>
+                    </div>
 
-                <div className="flex items-center justify-between">
-                  <span className="font-medium">Unknown Faces:</span>
-                  <span className="text-red-600">{stats.unknownFaces}</span>
-                </div>
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium">Known Faces:</span>
+                      <span className="text-green-600">
+                        {remoteStats.knownFaces}
+                      </span>
+                    </div>
 
-                <div className="mt-3 border-t pt-2 dark:border-gray-700">
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium">Unknown Faces:</span>
+                      <span className="text-red-600">
+                        {remoteStats.unknownFaces}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Database Stats - Full Width */}
+                <div
+                  className={`space-y-2 rounded-lg bg-blue-50 p-4 text-sm dark:bg-blue-900/20 ${isInCall && remoteStream ? "md:col-span-2" : ""}`}
+                >
+                  <h4 className="mb-2 font-semibold text-blue-700 dark:text-blue-300">
+                    Database
+                  </h4>
                   <div className="flex items-center justify-between">
                     <span className="font-medium">People in Database:</span>
                     <span>{dbStats.peopleCount}</span>
