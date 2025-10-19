@@ -225,29 +225,29 @@ Real-time incremental person recognition system using face detection library + G
 
 ### Create Settings Component
 
-- [ ] Settings panel/modal accessible from camera page
-- [ ] Configurable options:
+- [x] Settings panel/modal accessible from camera page
+- [x] Configurable options:
 
 ### Confidence Threshold Slider
 
-- [ ] Slider component (range: 0.3 to 0.8, default: 0.6)
-- [ ] Label: "Recognition Sensitivity"
-- [ ] Show current value
-- [ ] Explanation text: "Lower = more lenient, Higher = more strict"
-- [ ] Save to localStorage on change
-- [ ] Load from localStorage on mount
+- [x] Slider component (range: 0.3 to 0.8, default: 0.6)
+- [x] Label: "Recognition Sensitivity"
+- [x] Show current value
+- [x] Explanation text: "Lower = more lenient, Higher = more strict"
+- [x] Save to localStorage on change
+- [x] Load from localStorage on mount
 
 ### Detection Interval (Optional)
 
-- [ ] Dropdown or slider for frame analysis interval
-- [ ] Options: 250ms, 500ms, 1000ms, 2000ms
-- [ ] Show performance implications
+- [x] Dropdown or slider for frame analysis interval
+- [x] Options: 250ms, 500ms, 1000ms, 2000ms
+- [x] Show performance implications
 
 ### Other Settings
 
-- [ ] Toggle for showing/hiding floating labels
+- [x] Toggle for showing/hiding floating labels
 - [ ] Toggle for notification sounds (optional)
-- [ ] Debug mode toggle (show bounding boxes, confidence scores)
+- [x] Debug mode toggle (show bounding boxes, confidence scores)
 
 ---
 

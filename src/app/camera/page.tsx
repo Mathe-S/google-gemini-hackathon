@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { toast } from "sonner";
-import { Users } from "lucide-react";
+import { Users, Settings } from "lucide-react";
 import { loadFaceDetectionModels, drawFaceBoxes } from "~/lib/face-detection";
 import {
   recognizeAndProcessFaces,
@@ -21,6 +21,13 @@ import {
 import { UnknownPersonNotification } from "~/components/unknown-person-notification";
 import { useNotificationQueue } from "~/hooks/use-notification-queue";
 import { capturePersonSamples, type CaptureProgress } from "~/lib/auto-capture";
+import { SettingsPanel } from "~/components/settings-panel";
+import {
+  loadSettings,
+  saveSettings,
+  resetSettings,
+  type RecognitionSettings,
+} from "~/lib/settings";
 
 export default function CameraPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -44,9 +51,11 @@ export default function CameraPage() {
     pendingUnknownsCount: 0,
   });
 
-  // Detection settings
-  const [detectionInterval] = useState(500); // ms between detections
-  const [showOverlay, setShowOverlay] = useState(true);
+  // Settings
+  const [settings, setSettings] = useState<RecognitionSettings>(() =>
+    loadSettings(),
+  );
+  const [showSettings, setShowSettings] = useState(false);
 
   // Notification system state
   const [notificationRefreshTrigger, setNotificationRefreshTrigger] =
@@ -169,7 +178,7 @@ export default function CameraPage() {
     // Run face detection at intervals
     detectionIntervalRef.current = setInterval(() => {
       void detectAndRecognizeFaces();
-    }, detectionInterval);
+    }, settings.detectionInterval);
   };
 
   const stopFaceDetection = () => {
@@ -203,7 +212,7 @@ export default function CameraPage() {
       // Recognize faces in the video frame
       const results = await recognizeAndProcessFaces(video, {
         detectionMinConfidence: 0.5,
-        matchThreshold: 0.6,
+        matchThreshold: settings.matchThreshold,
         maxFaces: 10,
       });
 
@@ -217,17 +226,27 @@ export default function CameraPage() {
       }
 
       // Draw overlay on canvas
-      if (showOverlay) {
+      if (settings.showOverlay) {
         const ctx = canvas.getContext("2d");
         if (ctx) {
           ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-          const labels = results.map((r) => formatRecognitionResult(r));
+          const labels = results.map((r) =>
+            settings.debugMode
+              ? `${formatRecognitionResult(r)} [${r.confidence.toFixed(2)}]`
+              : formatRecognitionResult(r),
+          );
           drawFaceBoxes(
             canvas,
             results.map((r) => r.face),
             labels,
           );
+        }
+      } else {
+        // Clear canvas if overlay is disabled
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
         }
       }
     } catch (err) {
@@ -333,6 +352,45 @@ export default function CameraPage() {
     }
   }, [dbStats.pendingUnknownsCount]);
 
+  // Handle settings changes
+  const handleSettingsChange = (newSettings: RecognitionSettings) => {
+    setSettings(newSettings);
+    saveSettings(newSettings);
+
+    // Restart detection if interval changed
+    if (newSettings.detectionInterval !== settings.detectionInterval) {
+      if (isDetecting) {
+        stopFaceDetection();
+        // Restart with new interval
+        setTimeout(() => {
+          if (modelsLoaded && isCameraActive) {
+            startFaceDetection();
+          }
+        }, 100);
+      }
+    }
+
+    toast.success("Settings updated");
+  };
+
+  // Handle settings reset
+  const handleSettingsReset = () => {
+    const defaults = resetSettings();
+    setSettings(defaults);
+
+    // Restart detection with new settings
+    if (isDetecting) {
+      stopFaceDetection();
+      setTimeout(() => {
+        if (modelsLoaded && isCameraActive) {
+          startFaceDetection();
+        }
+      }, 100);
+    }
+
+    toast.success("Settings reset to defaults");
+  };
+
   // Start camera when component mounts and models are loaded
   useEffect(() => {
     if (modelsLoaded && !isCameraActive && !isModelsLoading) {
@@ -356,12 +414,18 @@ export default function CameraPage() {
       <div className="flex flex-col items-center gap-6">
         <div className="flex w-full max-w-4xl items-center justify-between">
           <h1 className="text-4xl font-bold">Face Recognition Camera</h1>
-          <Link href="/camera/manage">
-            <Button variant="outline">
-              <Users className="mr-2 h-4 w-4" />
-              Manage People ({dbStats.peopleCount})
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setShowSettings(true)}>
+              <Settings className="mr-2 h-4 w-4" />
+              Settings
             </Button>
-          </Link>
+            <Link href="/camera/manage">
+              <Button variant="outline">
+                <Users className="mr-2 h-4 w-4" />
+                Manage People ({dbStats.peopleCount})
+              </Button>
+            </Link>
+          </div>
         </div>
 
         <Card className="w-full max-w-4xl p-6">
@@ -389,7 +453,7 @@ export default function CameraPage() {
                 muted
                 className="h-full w-full object-cover"
               />
-              {showOverlay && (
+              {settings.showOverlay && (
                 <canvas
                   ref={canvasRef}
                   className="absolute top-0 left-0 h-full w-full"
@@ -426,11 +490,16 @@ export default function CameraPage() {
                     Stop Camera
                   </Button>
                   <Button
-                    onClick={() => setShowOverlay(!showOverlay)}
+                    onClick={() =>
+                      handleSettingsChange({
+                        ...settings,
+                        showOverlay: !settings.showOverlay,
+                      })
+                    }
                     variant="outline"
                     className="flex-1"
                   >
-                    {showOverlay ? "Hide Overlay" : "Show Overlay"}
+                    {settings.showOverlay ? "Hide Overlay" : "Show Overlay"}
                   </Button>
                 </>
               )}
@@ -514,6 +583,16 @@ export default function CameraPage() {
                 }
               : undefined
           }
+        />
+      )}
+
+      {/* Settings Panel */}
+      {showSettings && (
+        <SettingsPanel
+          settings={settings}
+          onSettingsChange={handleSettingsChange}
+          onClose={() => setShowSettings(false)}
+          onReset={handleSettingsReset}
         />
       )}
     </div>
