@@ -45,7 +45,13 @@ export function useUnknownPersonHandler({
 
         console.log("[UnknownPersonHandler] Starting capture for:", name);
 
+        // Convert the unknown person's descriptor to Float32Array for validation
+        const targetDescriptor = new Float32Array(
+          notification.unknown.faceDescriptor,
+        );
+
         // Capture multiple face samples with improved quality settings
+        // The targetDescriptor ensures we only capture the correct person
         const result = await capturePersonSamples(
           videoRef.current,
           name,
@@ -55,6 +61,8 @@ export function useUnknownPersonHandler({
             minConfidence: 0.65,
             minQualityScore: 60,
             enablePreprocessing: true,
+            targetDescriptor: targetDescriptor,
+            matchThreshold: 0.4,
           },
           (progress) => {
             console.log("[UnknownPersonHandler] Capture progress:", progress);
