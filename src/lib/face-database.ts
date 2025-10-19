@@ -13,6 +13,19 @@ const PEOPLE_STORE = "people";
 const PENDING_UNKNOWNS_STORE = "pendingUnknowns";
 
 /**
+ * Metadata field types for dynamic person information
+ */
+export type MetadataFieldType = 'text' | 'multiline' | 'tags' | 'date';
+
+export interface MetadataField {
+  key: string;
+  label: string;
+  type: MetadataFieldType;
+  value: string | string[];
+  icon?: string; // Lucide icon name
+}
+
+/**
  * Person stored in the database
  */
 export interface Person {
@@ -22,12 +35,14 @@ export interface Person {
   referenceImages: string[]; // Base64 encoded images
   dateAdded: number;
   lastSeen?: number;
-  // Additional optional information
+  // Legacy fields (kept for backward compatibility)
   email?: string;
   phone?: string;
   role?: string;
   company?: string;
   notes?: string;
+  // Dynamic metadata
+  metadata?: MetadataField[];
 }
 
 /**
