@@ -59,10 +59,10 @@ export async function uploadFile(
       metadata: {
         cacheControl: "public, max-age=31536000",
       },
+      // Don't use makePublic() with uniform bucket-level access
+      // Instead, configure bucket-level IAM permissions:
+      // gsutil iam ch allUsers:objectViewer gs://YOUR_BUCKET_NAME
     });
-
-    // Make the file publicly accessible
-    await file.makePublic();
 
     // Return public URL
     return `https://storage.googleapis.com/${env.GOOGLE_CLOUD_STORAGE_BUCKET}/${destination}`;

@@ -16,6 +16,7 @@ export const env = createEnv({
     GOOGLE_CLOUD_PROJECT_ID: z.string().min(1).optional(),
     GOOGLE_CLOUD_STORAGE_CREDENTIALS: z.string().min(1).optional(),
     TELEGRAM_BOT_TOKEN: z.string().min(1).optional(),
+    TELEGRAM_WEBHOOK_URL: z.string().url().optional(),
   },
 
   /**
@@ -43,6 +44,7 @@ export const env = createEnv({
     GOOGLE_CLOUD_PROJECT_ID: process.env.GOOGLE_CLOUD_PROJECT_ID,
     GOOGLE_CLOUD_STORAGE_CREDENTIALS: process.env.GOOGLE_CLOUD_STORAGE_CREDENTIALS,
     TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN,
+    TELEGRAM_WEBHOOK_URL: process.env.TELEGRAM_WEBHOOK_URL,
   },
   /**
    * Run `build` or `dev` with `SKIP_ENV_VALIDATION` to skip env validation. This is especially
