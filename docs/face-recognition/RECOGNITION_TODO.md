@@ -193,30 +193,30 @@ Real-time incremental person recognition system using face detection library + G
 
 ### Create Management Page/Panel
 
-- [ ] Create route/component: `/camera/manage` or side panel toggle
-- [ ] Layout: Grid or list view of all stored people
+- [x] Create route/component: `/camera/manage` or side panel toggle
+- [x] Layout: Grid or list view of all stored people
 
 ### Display Stored People
 
-- [ ] For each person, show card with:
-  - [ ] Name (editable inline or via modal)
-  - [ ] Primary reference image
-  - [ ] Date added
-  - [ ] Number of reference images stored
-  - [ ] Edit button
-  - [ ] Delete button
+- [x] For each person, show card with:
+  - [x] Name (editable inline or via modal)
+  - [x] Primary reference image
+  - [x] Date added
+  - [x] Number of reference images stored
+  - [x] Edit button
+  - [x] Delete button
 
 ### Management Actions
 
-- [ ] Edit name functionality:
-  - [ ] Click to edit inline or open modal
-  - [ ] Update IndexedDB on save
-- [ ] Delete person functionality:
-  - [ ] Show confirmation dialog
-  - [ ] Remove from IndexedDB
-  - [ ] Update UI
-- [ ] Add "Clear All Data" button with strong confirmation
-- [ ] Show total count of stored people
+- [x] Edit name functionality:
+  - [x] Click to edit inline or open modal
+  - [x] Update IndexedDB on save
+- [x] Delete person functionality:
+  - [x] Show confirmation dialog
+  - [x] Remove from IndexedDB
+  - [x] Update UI
+- [x] Add "Clear All Data" button with strong confirmation
+- [x] Show total count of stored people
 - [ ] Search/filter functionality (optional, nice-to-have)
 
 ---

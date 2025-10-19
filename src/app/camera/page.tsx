@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { toast } from "sonner";
+import { Users } from "lucide-react";
 import { loadFaceDetectionModels, drawFaceBoxes } from "~/lib/face-detection";
 import {
   recognizeAndProcessFaces,
@@ -352,7 +354,15 @@ export default function CameraPage() {
   return (
     <div className="container mx-auto p-8">
       <div className="flex flex-col items-center gap-6">
-        <h1 className="text-4xl font-bold">Face Recognition Camera</h1>
+        <div className="flex w-full max-w-4xl items-center justify-between">
+          <h1 className="text-4xl font-bold">Face Recognition Camera</h1>
+          <Link href="/camera/manage">
+            <Button variant="outline">
+              <Users className="mr-2 h-4 w-4" />
+              Manage People ({dbStats.peopleCount})
+            </Button>
+          </Link>
+        </div>
 
         <Card className="w-full max-w-4xl p-6">
           <div className="flex flex-col gap-4">
