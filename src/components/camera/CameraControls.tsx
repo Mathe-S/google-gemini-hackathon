@@ -30,7 +30,7 @@ export function CameraControls({
         <Button
           onClick={onToggleOverlay}
           variant="outline"
-          className="flex-1 border-white text-white hover:bg-white/10"
+          className="flex-1 border-white hover:bg-white/10"
         >
           {showOverlay ? "Hide Overlay" : "Show Overlay"}
         </Button>

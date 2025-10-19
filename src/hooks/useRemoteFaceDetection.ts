@@ -52,31 +52,32 @@ export function useRemoteFaceDetection({
     }
 
     try {
-      const results = await recognizeAndProcessFaces(video, {
-        detectionMinConfidence: 0.65,
-        matchThreshold: settings.matchThreshold,
-        maxFaces: 10,
-        enablePreprocessing: true,
-      });
+      // Recognize faces in the video frame with improved settings
+      // Pass callback to be called after database writes complete
+      const results = await recognizeAndProcessFaces(
+        video,
+        {
+          detectionMinConfidence: 0.65,
+          matchThreshold: settings.matchThreshold,
+          maxFaces: 10,
+          enablePreprocessing: true,
+        },
+        () => {
+          // This callback fires after unknown faces are saved to database
+          // Now we can safely refresh the notification queue
+          onUnknownDetected?.();
+        },
+      );
 
       // Check if there are unknown faces
       const hasUnknowns = results.some((r) => r.isUnknown);
-      const prevUnknownCount = recognitionResults.filter(
-        (r) => r.isUnknown,
-      ).length;
-      const newUnknownCount = results.filter((r) => r.isUnknown).length;
 
       setRecognitionResults(results);
 
-      // Update database stats and notify if unknowns detected
+      // Update database stats periodically
       if (hasUnknowns || Math.random() < 0.05) {
         const stats = await getDatabaseStats();
         onStatsUpdate?.(stats);
-
-        // If unknown count increased, notify to refresh queue
-        if (hasUnknowns && newUnknownCount > prevUnknownCount) {
-          onUnknownDetected?.();
-        }
       }
 
       // Draw overlay on canvas
@@ -113,7 +114,6 @@ export function useRemoteFaceDetection({
     settings,
     onStatsUpdate,
     onUnknownDetected,
-    recognitionResults,
   ]);
 
   const startDetection = useCallback(() => {

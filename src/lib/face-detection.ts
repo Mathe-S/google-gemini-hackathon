@@ -485,7 +485,7 @@ export function drawFaceBoxes(
 }
 
 /**
- * Draw person info cards next to faces (without bounding boxes)
+ * Draw person info cards next to faces with bounding boxes
  *
  * @param canvas - Canvas to draw on
  * @param faces - Array of detected faces
