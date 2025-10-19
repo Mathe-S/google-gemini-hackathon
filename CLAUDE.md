@@ -83,6 +83,9 @@ Package Manager:
 - Lock file: pnpm-lock.yaml
 - Install dependencies: pnpm i
 
+IMPORTANT INSTRUCTIONS
+- Do not write markdown files for changes made unless it affects the steps a user needs to take to use the project.
+
 ---
 
 HACKATHON INFORMATION

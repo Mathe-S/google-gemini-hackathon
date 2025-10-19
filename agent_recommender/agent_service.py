@@ -4,6 +4,7 @@ import traceback
 from typing import List, Dict, Any, Optional
 from models import Agent, AgentRecommendation, ConversationInput
 from asi_one_client import asi_one_client
+from config import config
 
 
 class AgentRecommenderService:
@@ -16,7 +17,7 @@ class AgentRecommenderService:
         """
         Process conversation text and return agent recommendations.
         Uses ASI:One agentic model to discover real Agentverse agents.
-        OPTIMIZED: Skips initial analysis call for fastest response.
+        OPTIMIZED: Fast keyword matching first, falls back to AI analysis if needed.
         
         Args:
             conversation_input: The conversation to analyze
@@ -24,11 +25,57 @@ class AgentRecommenderService:
         Returns:
             AgentRecommendation with detected needs and suggested agents
         """
-        print(f"\n[AgentService] === Processing Conversation (FAST MODE) ===")
+        print(f"\n[AgentService] === Processing Conversation (HYBRID MODE) ===")
         print(f"[AgentService] Text: {conversation_input.text[:100]}...")
         
         # Step 1: Fast local pattern matching (no API call)
         needs_agents = self._detect_agent_needs_fast(conversation_input.text)
+        
+        # Step 2: Extract search queries locally (no API call)
+        search_queries = self._extract_search_queries_fast(conversation_input.text)
+        
+        # Step 2.5: If no keywords matched, use AI to intelligently detect needs (if enabled)
+        # Only use AI if we have enough text (paragraph-level, not sentence-level)
+        text_length = len(conversation_input.text.strip())
+        has_enough_text = text_length >= config.MIN_TEXT_LENGTH_FOR_AI
+        
+        if config.USE_AI_FALLBACK and (not needs_agents or (search_queries and search_queries[0]['query'] == 'general assistance')):
+            if not has_enough_text:
+                print(f"[AgentService] Text too short ({text_length} chars < {config.MIN_TEXT_LENGTH_FOR_AI}) - skipping AI analysis")
+                return AgentRecommendation(
+                    topic_detected="Conversation in progress",
+                    agents_needed=False,
+                    recommended_agents=[],
+                    confidence=0.5
+                )
+            
+            print(f"[AgentService] No keyword match but enough text ({text_length} chars) - using AI to analyze...")
+            
+            # Option 1: Use agentic model for more intelligent discovery
+            if config.USE_AGENTIC_FOR_DISCOVERY:
+                ai_result = await self._agentic_detect_and_discover(conversation_input.text, conversation_input.max_agents)
+            else:
+                # Option 2: Use standard analysis model
+                ai_result = await self._ai_detect_agent_needs(conversation_input.text)
+            
+            if ai_result['needs_agents']:
+                needs_agents = True
+                search_queries = ai_result['search_queries']
+                print(f"[AgentService] AI detected agent needs: {[q['query'] for q in search_queries]}")
+                
+                # If agentic model already found agents, return them directly
+                if 'agents' in ai_result and ai_result['agents']:
+                    print(f"[AgentService] Agentic model already discovered {len(ai_result['agents'])} agents")
+                    formatted_response = self._manual_format(ai_result['agents'], search_queries)
+                    return AgentRecommendation(**formatted_response)
+            else:
+                print(f"[AgentService] AI determined no agents needed")
+                return AgentRecommendation(
+                    topic_detected=ai_result.get('topic', 'General conversation'),
+                    agents_needed=False,
+                    recommended_agents=[],
+                    confidence=ai_result.get('confidence', 0.8)
+                )
         
         if not needs_agents:
             print(f"[AgentService] No agent needs detected")
@@ -38,9 +85,6 @@ class AgentRecommenderService:
                 recommended_agents=[],
                 confidence=0.9
             )
-        
-        # Step 2: Extract search queries locally (no API call)
-        search_queries = self._extract_search_queries_fast(conversation_input.text)
         
         # Step 3: CHECK CACHE FIRST for instant results
         print(f"[AgentService] Checking cache first for instant results...")
@@ -235,6 +279,159 @@ class AgentRecommenderService:
         
         print(f"[AgentService] Extracted {len(queries)} search queries: {[q['query'] for q in queries]}")
         return queries
+    
+    async def _ai_detect_agent_needs(self, conversation_text: str) -> Dict[str, Any]:
+        """
+        Use ASI:One AI to intelligently detect if agents are needed and what to search for.
+        This is a fallback when keyword matching doesn't find anything.
+        
+        Args:
+            conversation_text: The conversation to analyze
+            
+        Returns:
+            Dictionary with 'needs_agents', 'search_queries', 'topic', and 'confidence'
+        """
+        try:
+            user_message = f"""Analyze this conversation and determine if AI agents would be helpful.
+
+Conversation: {conversation_text}
+
+Respond in JSON format:
+{{
+  "needs_agents": true/false,
+  "topic": "brief description of what's being discussed",
+  "confidence": 0.0-1.0,
+  "search_queries": [
+    {{"query": "specific capability needed", "reason": "why this agent is needed"}}
+  ]
+}}
+
+Only set needs_agents=true if the conversation mentions tasks that would benefit from specialized AI agents (e.g., data analysis, API calls, external services, automation, specialized knowledge)."""
+
+            messages = [{"role": "user", "content": user_message}]
+            
+            url = f"{asi_one_client.base_url}/chat/completions"
+            payload = {
+                "model": asi_one_client.analysis_model,
+                "messages": messages,
+                "temperature": 0.3,
+                "max_tokens": 500
+            }
+            
+            print(f"[AgentService] Calling AI for intelligent agent detection...")
+            
+            response = await asi_one_client.client.post(
+                url,
+                headers=asi_one_client._get_headers(),
+                json=payload
+            )
+            
+            if response.status_code != 200:
+                print(f"[AgentService] AI detection failed: {response.status_code}")
+                return {'needs_agents': False, 'search_queries': [], 'topic': 'Unknown', 'confidence': 0.5}
+            
+            result = response.json()
+            content = result["choices"][0]["message"]["content"]
+            
+            # Parse JSON response
+            import re
+            json_match = re.search(r'\{.*\}', content, re.DOTALL)
+            if json_match:
+                parsed = json.loads(json_match.group(0))
+                print(f"[AgentService] AI analysis: needs_agents={parsed.get('needs_agents')}, queries={len(parsed.get('search_queries', []))}")
+                return parsed
+            else:
+                print(f"[AgentService] Could not parse AI response")
+                return {'needs_agents': False, 'search_queries': [], 'topic': 'Unknown', 'confidence': 0.5}
+                
+        except Exception as e:
+            print(f"[AgentService] Error in AI detection: {type(e).__name__}: {e}")
+            return {'needs_agents': False, 'search_queries': [], 'topic': 'Unknown', 'confidence': 0.5}
+    
+    async def _agentic_detect_and_discover(self, conversation_text: str, max_agents: int = 3) -> Dict[str, Any]:
+        """
+        Use ASI:One agentic model to both detect needs AND discover agents in one call.
+        This is more intelligent but slower than keyword matching.
+        
+        Args:
+            conversation_text: The conversation to analyze
+            max_agents: Maximum number of agents to discover
+            
+        Returns:
+            Dictionary with 'needs_agents', 'search_queries', 'topic', 'confidence', and optionally 'agents'
+        """
+        try:
+            user_message = f"""Analyze this conversation and determine if AI agents from Agentverse would be helpful.
+If yes, find {max_agents} relevant agents.
+
+Conversation: {conversation_text}
+
+Respond in JSON format:
+{{
+  "needs_agents": true/false,
+  "topic": "brief description",
+  "confidence": 0.0-1.0,
+  "search_queries": [
+    {{"query": "capability", "reason": "why needed"}}
+  ],
+  "agents": [
+    {{"name": "", "description": "", "address": "agent1q...", "capabilities": [], "relevance": ""}}
+  ]
+}}
+
+Only include agents if you can find real Agentverse agents that match the needs."""
+
+            messages = [{"role": "user", "content": user_message}]
+            
+            url = f"{asi_one_client.base_url}/chat/completions"
+            payload = {
+                "model": asi_one_client.agentic_model,  # Use agentic model
+                "messages": messages,
+                "temperature": 0.2,
+                "max_tokens": 1500
+            }
+            
+            print(f"[AgentService] Calling agentic model for intelligent detection + discovery...")
+            
+            response = await asi_one_client.agentic_client.post(
+                url,
+                headers=asi_one_client._get_headers(),
+                json=payload
+            )
+            
+            if response.status_code != 200:
+                print(f"[AgentService] Agentic detection failed: {response.status_code}")
+                return {'needs_agents': False, 'search_queries': [], 'topic': 'Unknown', 'confidence': 0.5}
+            
+            result = response.json()
+            content = result["choices"][0]["message"]["content"]
+            
+            # Parse JSON response
+            import re
+            json_match = re.search(r'\{.*\}', content, re.DOTALL)
+            if json_match:
+                parsed = json.loads(json_match.group(0))
+                print(f"[AgentService] Agentic analysis: needs_agents={parsed.get('needs_agents')}, agents={len(parsed.get('agents', []))}")
+                
+                # Track discovered agents
+                if 'agents' in parsed and parsed['agents']:
+                    for agent in parsed['agents']:
+                        asi_one_client.track_agent_appearance(agent)
+                    
+                    # Cache the agents
+                    if 'search_queries' in parsed:
+                        for query in parsed['search_queries']:
+                            asi_one_client._add_to_cache(query['query'], parsed['agents'])
+                
+                return parsed
+            else:
+                print(f"[AgentService] Could not parse agentic response")
+                return {'needs_agents': False, 'search_queries': [], 'topic': 'Unknown', 'confidence': 0.5}
+                
+        except Exception as e:
+            print(f"[AgentService] Error in agentic detection: {type(e).__name__}: {e}")
+            traceback.print_exc()
+            return {'needs_agents': False, 'search_queries': [], 'topic': 'Unknown', 'confidence': 0.5}
     
     def _manual_format(
         self,
