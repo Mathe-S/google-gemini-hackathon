@@ -53,7 +53,7 @@ export default function CameraPage() {
     loadSettings(),
   );
   const [showSettings, setShowSettings] = useState(false);
-  
+
   // Optional features
   const [showTranscript, setShowTranscript] = useState(true);
   const [showAgentRecommender, setShowAgentRecommender] = useState(true);
@@ -165,22 +165,56 @@ export default function CameraPage() {
     }
   }, [camera.videoRef]);
 
-  // Update canvas size to match remote video
+  // Set up remote video stream and canvas
   useEffect(() => {
-    if (remoteVideoRef.current && remoteCanvasRef.current) {
+    const video = remoteVideoRef.current;
+    const canvas = remoteCanvasRef.current;
+
+    if (peerConnection.remoteStream && video) {
+      console.log("[Camera] Setting up remote video stream", {
+        streamId: peerConnection.remoteStream.id,
+        videoTracks: peerConnection.remoteStream.getVideoTracks().length,
+        audioTracks: peerConnection.remoteStream.getAudioTracks().length,
+      });
+
+      // Set srcObject if it's not already set
+      if (video.srcObject !== peerConnection.remoteStream) {
+        video.srcObject = peerConnection.remoteStream;
+        console.log("[Camera] Set remote video srcObject");
+
+        // Try to play the video
+        video.play().catch((err) => {
+          console.error("[Camera] Error playing remote video:", err);
+          toast.error("Click the remote video to start playback");
+        });
+      }
+
+      // Update canvas size when metadata loads
       const updateRemoteCanvasSize = () => {
-        const video = remoteVideoRef.current;
-        const canvas = remoteCanvasRef.current;
         if (video && canvas) {
           canvas.width = video.videoWidth;
           canvas.height = video.videoHeight;
+          console.log("[Camera] Remote video dimensions:", {
+            width: video.videoWidth,
+            height: video.videoHeight,
+          });
         }
       };
 
-      const video = remoteVideoRef.current;
       video.addEventListener("loadedmetadata", updateRemoteCanvasSize);
-      return () =>
+
+      // Also check if metadata is already loaded
+      if (video.readyState >= 1) {
+        updateRemoteCanvasSize();
+      }
+
+      return () => {
         video.removeEventListener("loadedmetadata", updateRemoteCanvasSize);
+      };
+    } else if (!peerConnection.remoteStream && video?.srcObject) {
+      // Clear srcObject when stream is removed
+      console.log("[Camera] Clearing remote video srcObject");
+      video.srcObject = null;
     }
   }, [peerConnection.remoteStream]);
 
@@ -312,20 +346,52 @@ export default function CameraPage() {
 
               {/* Remote Video */}
               {peerConnection.isInCall && peerConnection.remoteStream && (
-                <VideoDisplay
-                  videoRef={remoteVideoRef}
-                  canvasRef={remoteCanvasRef}
-                  isCameraActive={true}
-                  isCameraStarting={false}
-                  isModelsLoading={false}
-                  isDetecting={remoteFaceDetection.isDetecting}
-                  showOverlay={settings.showOverlay}
-                  recognitionEnabled={remoteRecognitionEnabled}
-                  onToggleRecognition={() =>
-                    setRemoteRecognitionEnabled(!remoteRecognitionEnabled)
-                  }
-                  label="Remote"
-                />
+                <div className="relative">
+                  <VideoDisplay
+                    videoRef={remoteVideoRef}
+                    canvasRef={remoteCanvasRef}
+                    isCameraActive={true}
+                    isCameraStarting={false}
+                    isModelsLoading={false}
+                    isDetecting={remoteFaceDetection.isDetecting}
+                    showOverlay={settings.showOverlay}
+                    recognitionEnabled={remoteRecognitionEnabled}
+                    onToggleRecognition={() =>
+                      setRemoteRecognitionEnabled(!remoteRecognitionEnabled)
+                    }
+                    label="Remote"
+                  />
+                  {/* Debug button */}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="absolute top-12 right-2 z-10 bg-black/50 text-white backdrop-blur-sm"
+                    onClick={() => {
+                      const video = remoteVideoRef.current;
+                      const stream = peerConnection.remoteStream;
+                      console.log("[Debug] Remote video state:", {
+                        videoElement: !!video,
+                        srcObject: !!video?.srcObject,
+                        paused: video?.paused,
+                        readyState: video?.readyState,
+                        videoWidth: video?.videoWidth,
+                        videoHeight: video?.videoHeight,
+                        muted: video?.muted,
+                        stream: stream
+                          ? {
+                              id: stream.id,
+                              active: stream.active,
+                              videoTracks: stream.getVideoTracks().length,
+                              audioTracks: stream.getAudioTracks().length,
+                            }
+                          : null,
+                      });
+                      toast.info("Check console for video debug info");
+                    }}
+                  >
+                    🐛 Debug
+                  </Button>
+                </div>
               )}
             </div>
 
@@ -352,7 +418,7 @@ export default function CameraPage() {
               showTranscript={showTranscript}
               onToggleTranscript={() => setShowTranscript(!showTranscript)}
             />
-            
+
             {/* Agent Recommender Toggle */}
             {camera.isCameraActive && (
               <Button
@@ -360,7 +426,9 @@ export default function CameraPage() {
                 variant="outline"
                 className="border-emerald-500 text-emerald-400 hover:bg-emerald-500/10"
               >
-                {showAgentRecommender ? "🤖 Hide Agent Recommender" : "🤖 Show Agent Recommender"}
+                {showAgentRecommender
+                  ? "🤖 Hide Agent Recommender"
+                  : "🤖 Show Agent Recommender"}
               </Button>
             )}
 

@@ -28,6 +28,15 @@ export function VideoDisplay({
   label,
   error,
 }: VideoDisplayProps) {
+  const handleVideoClick = () => {
+    // Allow manual play if autoplay was blocked
+    if (videoRef.current && videoRef.current.paused) {
+      videoRef.current.play().catch((err) => {
+        console.error("Error playing video:", err);
+      });
+    }
+  };
+
   return (
     <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-gray-900">
       <video
@@ -35,7 +44,13 @@ export function VideoDisplay({
         autoPlay
         playsInline
         muted={label === "You"}
-        className="h-full w-full object-cover"
+        className="h-full w-full cursor-pointer object-cover"
+        onClick={handleVideoClick}
+        title={
+          label === "Remote"
+            ? "Click to play if video doesn't start"
+            : undefined
+        }
       />
       {showOverlay && recognitionEnabled && (
         <canvas

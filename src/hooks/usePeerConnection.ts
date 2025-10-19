@@ -57,6 +57,14 @@ export function usePeerConnection({
         return;
       }
 
+      console.log("[P2P] Answering call with local stream", {
+        streamId: stream.id,
+        videoTracks: stream.getVideoTracks().length,
+        audioTracks: stream.getAudioTracks().length,
+        videoEnabled: stream.getVideoTracks()[0]?.enabled,
+        audioEnabled: stream.getAudioTracks()[0]?.enabled,
+      });
+
       incomingCall.answer(stream);
       setCall(incomingCall);
       setIsInCall(true);
@@ -64,10 +72,23 @@ export function usePeerConnection({
       toast.success("Incoming call - connecting...");
 
       incomingCall.on("stream", (remoteStream) => {
-        console.log("[P2P] Received remote stream");
+        console.log("[P2P] Received remote stream", {
+          id: remoteStream.id,
+          active: remoteStream.active,
+          videoTracks: remoteStream.getVideoTracks().length,
+          audioTracks: remoteStream.getAudioTracks().length,
+        });
         setRemoteStream(remoteStream);
         if (remoteVideoRef.current) {
           remoteVideoRef.current.srcObject = remoteStream;
+          console.log("[P2P] Set srcObject on remote video element");
+          // Explicitly play the video to ensure it starts
+          remoteVideoRef.current.play().catch((err) => {
+            console.error("[P2P] Error playing remote video:", err);
+            toast.error(
+              "Remote video autoplay blocked. Click the video to play.",
+            );
+          });
         }
         setPeerConnectionState("connected");
         toast.success("Call connected!");
@@ -121,16 +142,38 @@ export function usePeerConnection({
     setPeerConnectionState("connecting");
     toast.info("Calling...");
 
+    console.log("[P2P] Initiating call with local stream", {
+      remotePeerId,
+      streamId: stream.id,
+      videoTracks: stream.getVideoTracks().length,
+      audioTracks: stream.getAudioTracks().length,
+      videoEnabled: stream.getVideoTracks()[0]?.enabled,
+      audioEnabled: stream.getAudioTracks()[0]?.enabled,
+    });
+
     try {
       const outgoingCall = peer.call(remotePeerId, stream);
       setCall(outgoingCall);
       setIsInCall(true);
 
       outgoingCall.on("stream", (remoteStream) => {
-        console.log("[P2P] Received remote stream");
+        console.log("[P2P] Received remote stream", {
+          id: remoteStream.id,
+          active: remoteStream.active,
+          videoTracks: remoteStream.getVideoTracks().length,
+          audioTracks: remoteStream.getAudioTracks().length,
+        });
         setRemoteStream(remoteStream);
         if (remoteVideoRef.current) {
           remoteVideoRef.current.srcObject = remoteStream;
+          console.log("[P2P] Set srcObject on remote video element");
+          // Explicitly play the video to ensure it starts
+          remoteVideoRef.current.play().catch((err) => {
+            console.error("[P2P] Error playing remote video:", err);
+            toast.error(
+              "Remote video autoplay blocked. Click the video to play.",
+            );
+          });
         }
         setPeerConnectionState("connected");
         toast.success("Call connected!");

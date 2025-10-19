@@ -22,7 +22,14 @@ export function useCamera(options: UseCameraOptions = {}) {
           height: { ideal: 720 },
           facingMode: "user",
         },
-        audio: false,
+        audio: true, // Enable audio for P2P calls
+      });
+
+      console.log("[Camera] Media stream obtained", {
+        id: mediaStream.id,
+        videoTracks: mediaStream.getVideoTracks().length,
+        audioTracks: mediaStream.getAudioTracks().length,
+        videoTrackSettings: mediaStream.getVideoTracks()[0]?.getSettings(),
       });
 
       if (videoRef.current) {
@@ -39,7 +46,7 @@ export function useCamera(options: UseCameraOptions = {}) {
         setError(`Failed to access camera: ${err.message}`);
       } else {
         setError(
-          "Failed to access camera. Please ensure you have granted camera permissions.",
+          "Failed to access camera. Please ensure you have granted camera and microphone permissions.",
         );
       }
     }
