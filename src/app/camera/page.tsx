@@ -477,20 +477,18 @@ export default function CameraPage() {
       },
     });
 
-    // Clean up when component unmounts
     return () => {
       setCameraHeaderData(null);
     };
   }, [
-    dbStats,
+    dbStats.peopleCount,
+    dbStats.pendingUnknownsCount,
     peerConnection.isInCall,
     peerConnection.myPeerId,
-    peerConnection.peerConnectionState,
     peerConnection.remotePeerId,
+    peerConnection.peerConnectionState,
     camera.isCameraActive,
     brief.briefDismissed,
-    brief.parsedBrief,
-    actionItemExtraction.result,
     actionItemExtraction.isExtracting,
     meeting.meetingId,
   ]);
