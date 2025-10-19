@@ -130,12 +130,15 @@ export const preMeetingBriefs = createTable(
   (d) => ({
     id: d.integer().primaryKey().generatedByDefaultAsIdentity(),
     userId: d.varchar({ length: 256 }).notNull(), // Clerk user ID
-    sessionId: d.varchar({ length: 256 }).notNull(), // Unique session identifier
+    meetingId: d.varchar({ length: 256 }).notNull().unique(), // Unique meeting identifier
     objectives: d.text(), // User's stated meeting objectives/goals
+    topics: d.jsonb(), // JSON array of topics to discuss
     reminders: d.jsonb(), // JSON array of topics to remember to discuss
     participants: d.jsonb(), // JSON array of expected participants with context
+    meetingType: d.varchar({ length: 100 }), // Type of meeting (business, planning, etc)
     additionalContext: d.text(), // Any other context the AI should know
     transcribedInput: d.text(), // Raw transcription of voice input
+    status: d.varchar({ length: 50 }).notNull().default("scheduled"), // scheduled, in_progress, completed
     createdAt: d
       .timestamp({ withTimezone: true })
       .default(sql`CURRENT_TIMESTAMP`)
@@ -144,7 +147,67 @@ export const preMeetingBriefs = createTable(
   }),
   (t) => [
     index("pre_meeting_brief_user_id_idx").on(t.userId),
-    index("pre_meeting_brief_session_id_idx").on(t.sessionId),
+    index("pre_meeting_brief_meeting_id_idx").on(t.meetingId),
+    index("pre_meeting_brief_status_idx").on(t.status),
     index("pre_meeting_brief_created_at_idx").on(t.createdAt),
+  ],
+);
+
+export const agentSuggestions = createTable(
+  "agent_suggestion",
+  (d) => ({
+    id: d.integer().primaryKey().generatedByDefaultAsIdentity(),
+    meetingId: d.varchar({ length: 256 }).notNull(), // Links to preMeetingBriefs
+    agentAddress: d.varchar({ length: 256 }).notNull(), // ASI agent address
+    agentName: d.varchar({ length: 256 }).notNull(),
+    capabilities: d.jsonb(), // JSON array of agent capabilities
+    source: d.varchar({ length: 50 }).notNull(), // "pre-meeting" | "during-meeting"
+    relevanceReason: d.text(), // Why this agent was suggested
+    suggestedAt: d
+      .timestamp({ withTimezone: true })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    activated: d.boolean().default(false),
+    activatedAt: d.timestamp({ withTimezone: true }),
+    dismissed: d.boolean().default(false),
+    dismissedAt: d.timestamp({ withTimezone: true }),
+    contextSnapshot: d.text(), // Conversation context when suggested
+    createdAt: d
+      .timestamp({ withTimezone: true })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  }),
+  (t) => [
+    index("agent_suggestion_meeting_id_idx").on(t.meetingId),
+    index("agent_suggestion_source_idx").on(t.source),
+    index("agent_suggestion_activated_idx").on(t.activated),
+    index("agent_suggestion_suggested_at_idx").on(t.suggestedAt),
+  ],
+);
+
+export const meetingContextTracking = createTable(
+  "meeting_context_tracking",
+  (d) => ({
+    id: d.integer().primaryKey().generatedByDefaultAsIdentity(),
+    meetingId: d.varchar({ length: 256 }).notNull(),
+    timestamp: d.timestamp({ withTimezone: true }).notNull(),
+    currentTopic: d.varchar({ length: 256 }),
+    topicsCovered: d.jsonb(), // JSON array of topics discussed
+    topicsRemaining: d.jsonb(), // JSON array of topics not yet covered
+    actionItems: d.jsonb(), // JSON array of action items identified
+    remindersTriggered: d.jsonb(), // JSON array of reminders that were shown
+    currentSpeaker: d.varchar({ length: 256 }),
+    contextChange: d.boolean().default(false), // Did context shift?
+    offTrack: d.boolean().default(false),
+    transcriptSegment: d.text(), // Recent transcript that triggered this update
+    createdAt: d
+      .timestamp({ withTimezone: true })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  }),
+  (t) => [
+    index("meeting_context_meeting_id_idx").on(t.meetingId),
+    index("meeting_context_timestamp_idx").on(t.timestamp),
+    index("meeting_context_change_idx").on(t.contextChange),
   ],
 );

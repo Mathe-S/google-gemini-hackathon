@@ -390,12 +390,30 @@ export default function CameraPage() {
     }
   }, [transcriptHistory, peerConnection.myPeerId, peerConnection.isInCall, transcriptSync]);
 
-  // Update live transcript (non-final) - Don't add to panel, only send to remote
+  // Update live transcript (non-final) - Add to panel AND send to remote
   useEffect(() => {
-    if (liveTranscript && peerConnection.isInCall) {
-      transcriptSync.sendTranscript(liveTranscript, false);
+    if (liveTranscript && liveTranscript.trim().length > 0) {
+      // Add/update live transcript in panel
+      const liveMessage: TranscriptMessage = {
+        userId: peerConnection.myPeerId,
+        text: liveTranscript,
+        timestamp: Date.now(),
+        isLocal: true,
+        isFinal: false,
+      };
+      
+      setTranscriptMessages((prev) => {
+        // Remove any previous live message from same user
+        const withoutLive = prev.filter(msg => msg.isFinal || msg.userId !== peerConnection.myPeerId);
+        return [...withoutLive, liveMessage];
+      });
+      
+      // Send to remote peer if in call
+      if (peerConnection.isInCall) {
+        transcriptSync.sendTranscript(liveTranscript, false);
+      }
     }
-  }, [liveTranscript, peerConnection.isInCall, transcriptSync]);
+  }, [liveTranscript, peerConnection.myPeerId, peerConnection.isInCall, transcriptSync]);
 
   // Track call start/end for summarization
   useEffect(() => {
@@ -739,6 +757,7 @@ export default function CameraPage() {
               onToggleMinimize={() => setIsNewPeopleMinimized(!isNewPeopleMinimized)}
               videoRef={remoteVideoRef}
               enabled={camera.isCameraActive}
+              expectedParticipants={parsedBrief?.participants.map(p => p) || []}
               detectedPeople={notificationQueue.queue
                 .filter(item => 
                   item.unknown.id !== capturingPersonId && // Hide person being captured

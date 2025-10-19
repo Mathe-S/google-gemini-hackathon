@@ -30,18 +30,31 @@ export function TranscriptPanel({
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Group consecutive messages from same speaker into paragraphs
+  // Include both final and non-final (live) messages in the same bubble
   const groupedMessages = messages.reduce((acc, msg) => {
     const lastGroup = acc[acc.length - 1];
     if (lastGroup && lastGroup.userId === msg.userId && lastGroup.isLocal === msg.isLocal) {
-      // Same speaker, append to existing paragraph
-      lastGroup.text += " " + msg.text;
+      // Same speaker - update or append
+      if (!msg.isFinal && lastGroup.isFinal) {
+        // Append live text to final text
+        lastGroup.liveText = msg.text;
+      } else if (!msg.isFinal && !lastGroup.isFinal) {
+        // Update live text
+        lastGroup.text = msg.text;
+        lastGroup.liveText = undefined;
+      } else if (msg.isFinal) {
+        // Append final text
+        lastGroup.text += " " + msg.text;
+        lastGroup.liveText = undefined;
+      }
       lastGroup.timestamp = msg.timestamp; // Use latest timestamp
+      lastGroup.isFinal = msg.isFinal;
     } else {
       // New speaker, start new paragraph
-      acc.push({ ...msg });
+      acc.push({ ...msg, liveText: undefined });
     }
     return acc;
-  }, [] as TranscriptMessage[]);
+  }, [] as (TranscriptMessage & { liveText?: string })[]);
 
   // Debug logging
   useEffect(() => {
@@ -114,6 +127,12 @@ export function TranscriptPanel({
                 </div>
                 <p className="whitespace-pre-wrap text-sm leading-relaxed text-gray-900">
                   {msg.text}
+                  {msg.liveText && (
+                    <span className="text-gray-600 italic">
+                      {" "}{msg.liveText}
+                      <span className="animate-pulse">|</span>
+                    </span>
+                  )}
                 </p>
               </div>
             );

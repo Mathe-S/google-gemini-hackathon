@@ -24,6 +24,7 @@ interface NewPeoplePanelProps {
   detectedPeople?: DetectedPerson[]; // Pass in detected people from parent
   onNamePerson?: (personId: string, name: string) => void; // Callback to name a person
   onDismissPerson?: (personId: string) => void; // Callback to dismiss a person
+  expectedParticipants?: string[]; // Expected participant names from pre-meeting brief
 }
 
 export function NewPeoplePanel({
@@ -34,6 +35,7 @@ export function NewPeoplePanel({
   detectedPeople: externalDetectedPeople,
   onNamePerson,
   onDismissPerson,
+  expectedParticipants = [],
 }: NewPeoplePanelProps) {
   const [internalDetectedPeople, setInternalDetectedPeople] = useState<DetectedPerson[]>([]);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -278,27 +280,50 @@ export function NewPeoplePanel({
                           </Button>
                         </div>
                       ) : (
-                        <div className="mt-2 flex gap-1">
-                          <Button
-                            size="sm"
-                            onClick={() => {
-                              setNamingPersonId(person.id);
-                              setNameInput("");
-                            }}
-                            className="h-6 flex-1 text-xs bg-purple-600 hover:bg-purple-700"
-                          >
-                            Name this person
-                          </Button>
-                          {onDismissPerson && (
+                        <div className="mt-2 space-y-1">
+                          {/* Quick-select buttons for expected participants */}
+                          {expectedParticipants.length > 0 && (
+                            <div className="flex flex-wrap gap-1">
+                              {expectedParticipants.map((name) => (
+                                <Button
+                                  key={name}
+                                  size="sm"
+                                  onClick={() => {
+                                    if (onNamePerson) {
+                                      onNamePerson(person.id, name);
+                                    }
+                                  }}
+                                  className="h-6 px-2 text-xs bg-green-600 hover:bg-green-700"
+                                >
+                                  {name}
+                                </Button>
+                              ))}
+                            </div>
+                          )}
+                          
+                          {/* Manual name entry and dismiss */}
+                          <div className="flex gap-1">
                             <Button
                               size="sm"
-                              variant="outline"
-                              onClick={() => onDismissPerson(person.id)}
-                              className="h-6 px-2 text-xs border-gray-300 text-gray-600 hover:bg-gray-100"
+                              onClick={() => {
+                                setNamingPersonId(person.id);
+                                setNameInput("");
+                              }}
+                              className="h-6 flex-1 text-xs bg-purple-600 hover:bg-purple-700"
                             >
-                              Dismiss
+                              {expectedParticipants.length > 0 ? "Other" : "Name this person"}
                             </Button>
-                          )}
+                            {onDismissPerson && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => onDismissPerson(person.id)}
+                                className="h-6 px-2 text-xs border-gray-300 text-gray-600 hover:bg-gray-100"
+                              >
+                                Dismiss
+                              </Button>
+                            )}
+                          </div>
                         </div>
                       )}
                     </div>
