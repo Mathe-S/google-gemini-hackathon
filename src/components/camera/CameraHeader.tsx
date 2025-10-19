@@ -176,9 +176,9 @@ export function CameraHeader({
                             <div className="font-medium text-gray-900">
                               {decision.description}
                             </div>
-                            {decision.madeBy && (
+                            {decision.participants && decision.participants.length > 0 && (
                               <div className="mt-1 text-xs text-gray-600">
-                                Made by: {decision.madeBy}
+                                Participants: {decision.participants.join(", ")}
                               </div>
                             )}
                           </div>

@@ -239,3 +239,47 @@ export const meetingAttendance = createTable(
     index("meeting_attendance_was_expected_idx").on(t.wasExpected),
   ],
 );
+
+export const personNotes = createTable(
+  "person_note",
+  (d) => ({
+    id: d.integer().primaryKey().generatedByDefaultAsIdentity(),
+    personName: d.varchar({ length: 256 }).notNull(),
+    personFaceId: d.varchar({ length: 256 }), // Links to face DB if person is known
+    userId: d.varchar({ length: 256 }), // Clerk user ID - nullable for Telegram-only users
+    telegramId: d.bigint({ mode: "bigint" }), // Telegram user ID
+    content: d.text().notNull().default(""), // Markdown content
+    noteType: d.varchar({ length: 50 }).notNull().default("telegram"), // "telegram", "manual", "meeting"
+    metadata: d.jsonb(), // Additional context
+    createdAt: d
+      .timestamp({ withTimezone: true })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
+  }),
+  (t) => [
+    index("person_note_person_name_idx").on(t.personName),
+    index("person_note_telegram_id_idx").on(t.telegramId),
+    index("person_note_user_id_idx").on(t.userId),
+    index("person_note_created_at_idx").on(t.createdAt),
+  ],
+);
+
+export const messageContext = createTable(
+  "message_context",
+  (d) => ({
+    id: d.integer().primaryKey().generatedByDefaultAsIdentity(),
+    telegramId: d.bigint({ mode: "bigint" }).notNull(),
+    messageText: d.text().notNull(),
+    messageType: d.varchar({ length: 50 }).notNull(), // "text", "question", "note", "person_note"
+    relatedPersonName: d.varchar({ length: 256 }), // Person name if person_note type
+    timestamp: d
+      .timestamp({ withTimezone: true })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  }),
+  (t) => [
+    index("message_context_telegram_id_idx").on(t.telegramId),
+    index("message_context_timestamp_idx").on(t.timestamp),
+  ],
+);
