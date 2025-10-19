@@ -429,49 +429,45 @@ export default function CameraPage() {
 
   // Update camera header data for the layout
   useEffect(() => {
-    setCameraHeaderData({
-      dbStats,
-      onSettingsClick: () => setShowSettings(true),
-      isInCall: peerConnection.isInCall,
-      actionItems: actionItemExtraction.result?.actionItems || [],
-      decisions: actionItemExtraction.result?.decisions || [],
-      isProcessing: actionItemExtraction.isExtracting,
-      onExportText: () =>
-        meetingIntelligence.exportAsText(
-          actionItemExtraction.result?.actionItems || [],
-          actionItemExtraction.result?.decisions || [],
-          meeting.meetingId,
-          sidebarParticipants,
-        ),
-      onEmailSummary: () =>
-        meetingIntelligence.emailSummary(
-          actionItemExtraction.result?.actionItems || [],
-          actionItemExtraction.result?.decisions || [],
-          meeting.meetingId,
-          sidebarParticipants,
-        ),
-      onCopySummary: () =>
-        void meetingIntelligence.copySummaryToClipboard(
-          actionItemExtraction.result?.actionItems || [],
-          actionItemExtraction.result?.decisions || [],
-          meeting.meetingId,
-          sidebarParticipants,
-        ),
-    });
-
-    // Clean up when component unmounts
-    return () => {
-      setCameraHeaderData(null);
-    };
-  }, [
+  setCameraHeaderData({
     dbStats,
-    peerConnection.isInCall,
-    actionItemExtraction.result,
-    actionItemExtraction.isExtracting,
-    meeting.meetingId,
-    sidebarParticipants,
-    setCameraHeaderData,
-    meetingIntelligence,
+    onSettingsClick: () => setShowSettings(true),
+    isInCall: peerConnection.isInCall,
+    actionItems: actionItemExtraction.result?.actionItems || [],
+    decisions: actionItemExtraction.result?.decisions || [],
+    isProcessing: actionItemExtraction.isExtracting,
+    onExportText: () =>
+      meetingIntelligence.exportAsText(
+        actionItemExtraction.result?.actionItems || [],
+        actionItemExtraction.result?.decisions || [],
+        meeting.meetingId,
+        sidebarParticipants,
+      ),
+    onEmailSummary: () =>
+      meetingIntelligence.emailSummary(
+        actionItemExtraction.result?.actionItems || [],
+        actionItemExtraction.result?.decisions || [],
+        meeting.meetingId,
+        sidebarParticipants,
+      ),
+    onCopySummary: () =>
+      void meetingIntelligence.copySummaryToClipboard(
+        actionItemExtraction.result?.actionItems || [],
+        actionItemExtraction.result?.decisions || [],
+        meeting.meetingId,
+        sidebarParticipants,
+      ),
+  });
+
+  return () => {
+    setCameraHeaderData(null);
+  };
+}, [
+  dbStats,
+  peerConnection.isInCall,
+  actionItemExtraction.result,
+  actionItemExtraction.isExtracting,
+  meeting.meetingId,
   ]);
 
   return (
