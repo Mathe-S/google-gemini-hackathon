@@ -224,19 +224,17 @@ export function formatMediaPath(type: "photos" | "audio" | "files", date: Date =
  *
  * @param transcription - The transcribed text
  * @param duration - Voice message duration in seconds
- * @param audioUrl - URL to the audio file in GCS
  * @param timestamp - When the voice message was sent
  * @returns Formatted markdown text for daily note
  */
 export function formatVoiceTranscription(
   transcription: string,
   duration: number,
-  audioUrl: string,
   _timestamp: Date = new Date()
 ): string {
   const durationStr = duration >= 60
     ? `${Math.floor(duration / 60)}m ${duration % 60}s`
     : `${duration}s`;
 
-  return `🎤 Voice Message (${durationStr})\n[Transcription]: ${transcription}\n[Audio]: ${audioUrl}`;
+  return `🎤 Voice Message (${durationStr})\n[Transcription]: ${transcription}`;
 }
