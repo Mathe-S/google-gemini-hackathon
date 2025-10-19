@@ -57,6 +57,7 @@ export function TranscriptPanel({
   const [showTranslation, setShowTranslation] = useState(false);
   const [targetLanguage, setTargetLanguage] = useState("es");
   const [translatedMessages, setTranslatedMessages] = useState<Map<number, string>>(new Map());
+  const translatingRef = useRef<Set<number>>(new Set());
   
   const { translate, isTranslating, isAvailable, error: translationError } = useTranslation({
     sourceLanguage: "en",
@@ -107,25 +108,64 @@ export function TranscriptPanel({
   const handleTranslateAll = async () => {
     if (!showTranslation) {
       setShowTranslation(true);
+      // Translate all messages
       const newTranslations = new Map<number, string>();
       
       for (let i = 0; i < groupedMessages.length; i++) {
         const msg = groupedMessages[i]!;
         if (!translatedMessages.has(i)) {
-          const translated = await translate(msg.text);
-          newTranslations.set(i, translated);
+          try {
+            const translated = await translate(msg.text);
+            newTranslations.set(i, translated);
+            // Update state incrementally so user sees progress
+            setTranslatedMessages(prev => new Map([...prev, [i, translated]]));
+          } catch (error) {
+            console.error('[Translation] Failed to translate message:', error);
+          }
         }
       }
-      
-      setTranslatedMessages(new Map([...translatedMessages, ...newTranslations]));
     } else {
       setShowTranslation(false);
     }
   };
 
+  // Auto-translate new messages when translation is enabled
+  useEffect(() => {
+    if (!showTranslation) return;
+
+    const translateNewMessages = async () => {
+      for (let i = 0; i < groupedMessages.length; i++) {
+        // Skip if already translated or currently translating
+        if (translatedMessages.has(i) || translatingRef.current.has(i)) {
+          continue;
+        }
+
+        const msg = groupedMessages[i]!;
+        
+        // Mark as translating
+        translatingRef.current.add(i);
+        
+        try {
+          console.log(`[Translation] Translating message ${i}:`, msg.text.substring(0, 50));
+          const translated = await translate(msg.text);
+          console.log(`[Translation] Translated message ${i}:`, translated.substring(0, 50));
+          setTranslatedMessages(prev => new Map([...prev, [i, translated]]));
+        } catch (error) {
+          console.error('[Translation] Failed to translate new message:', error);
+        } finally {
+          // Remove from translating set
+          translatingRef.current.delete(i);
+        }
+      }
+    };
+
+    void translateNewMessages();
+  }, [groupedMessages, showTranslation, translate]);
+
   // Clear translations when language changes
   useEffect(() => {
     setTranslatedMessages(new Map());
+    translatingRef.current.clear();
   }, [targetLanguage]);
 
   if (isMinimized) {
@@ -188,9 +228,9 @@ export function TranscriptPanel({
           </div>
         )}
         
-        {!isAvailable && (
-          <div className="mt-1 text-xs text-amber-600">
-            Translation API not available. Use Chrome/Arc browser with translation enabled.
+        {isAvailable && !translationError && (
+          <div className="mt-1 text-xs text-green-600">
+            ✓ Translation powered by Gemini AI
           </div>
         )}
       </div>
@@ -226,29 +266,35 @@ export function TranscriptPanel({
                   </span>
                   <span className="text-xs text-gray-500">{time}</span>
                 </div>
-                <p className="whitespace-pre-wrap text-sm leading-relaxed text-gray-900">
-                  {msg.text}
-                  {msg.liveText && (
-                    <span className="text-gray-600 italic">
-                      {" "}{msg.liveText}
-                      <span className="animate-pulse">|</span>
-                    </span>
-                  )}
-                </p>
-                
-                {/* Translated text */}
-                {showTranslation && translatedMessages.has(idx) && (
-                  <div className="mt-2 border-t border-gray-200 pt-2">
+                {/* Show translated text if available, otherwise show original */}
+                {showTranslation && translatedMessages.has(idx) ? (
+                  <div>
                     <div className="flex items-center gap-1 mb-1">
                       <Languages className="h-3 w-3 text-purple-600" />
                       <span className="text-xs font-medium text-purple-600">
                         {LANGUAGES.find(l => l.code === targetLanguage)?.name}
                       </span>
                     </div>
-                    <p className="whitespace-pre-wrap text-sm leading-relaxed text-purple-900 italic">
+                    <p className="whitespace-pre-wrap text-sm leading-relaxed text-gray-900">
                       {translatedMessages.get(idx)}
                     </p>
                   </div>
+                ) : showTranslation && !translatedMessages.has(idx) ? (
+                  <div>
+                    <p className="whitespace-pre-wrap text-sm leading-relaxed text-gray-500 italic">
+                      Translating...
+                    </p>
+                  </div>
+                ) : (
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-gray-900">
+                    {msg.text}
+                    {msg.liveText && (
+                      <span className="text-gray-600 italic">
+                        {" "}{msg.liveText}
+                        <span className="animate-pulse">|</span>
+                      </span>
+                    )}
+                  </p>
                 )}
               </div>
             );

@@ -21,6 +21,9 @@ async def lifespan(app: FastAPI):
     print(f"📡 ASI:One Model: {config.ASI_ONE_MODEL}")
     print(f"🔍 AgentVerse URL: {config.AGENTVERSE_BASE_URL}")
     
+    # Initialize Oracle storage
+    await asi_one_client._initialize_storage()
+    
     yield
     
     # Shutdown
@@ -141,7 +144,7 @@ async def accept_agent(agent_data: dict):
         if not agent or not query:
             raise HTTPException(status_code=400, detail="Missing 'agent' or 'query' in request")
         
-        asi_one_client.add_accepted_agent(agent, query)
+        await asi_one_client.add_accepted_agent(agent, query)
         
         return {
             "status": "success",
@@ -167,11 +170,12 @@ async def mark_interested_agent(agent_data: dict):
         if not agent:
             raise HTTPException(status_code=400, detail="Missing 'agent' in request")
         
-        asi_one_client.mark_agent_interest(agent)
+        await asi_one_client.mark_agent_interest(agent)
         
-        # Get updated interest data
+        # Get updated interest data from Oracle
         address = agent.get('address')
-        interest_data = asi_one_client.agent_interest.get(address, {})
+        from oracle_client import oracle_client
+        interest_data = await oracle_client.get_agent_interest_data(address) or {}
         
         return {
             "status": "success",
@@ -195,7 +199,7 @@ async def get_interested_agents(min_interest: int = 1):
     Returns agents sorted by interest count (descending).
     """
     try:
-        interested = asi_one_client.get_interested_agents(min_interest)
+        interested = await asi_one_client.get_interested_agents(min_interest)
         
         return {
             "status": "success",

@@ -4,11 +4,11 @@ import json
 import traceback
 import sys
 import uuid
-import pickle
 import os
 from typing import List, Dict, Any, Optional
 from datetime import datetime
 from config import config
+from oracle_client import oracle_client
 
 
 class ASIOneClient:
@@ -43,21 +43,15 @@ class ASIOneClient:
         # Session management
         self.sessions: Dict[str, str] = {}
         
-        # Agent cache for previously discovered agents
-        self.cache_file = "agent_cache.pkl"
-        self.agent_cache: Dict[str, List[Dict[str, Any]]] = self._load_cache()
-        
-        # Agent interest tracking (separate from cache)
-        self.interest_file = "agent_interest.pkl"
-        self.agent_interest: Dict[str, Dict[str, Any]] = self._load_interest()
+        # Use Oracle database for storage
+        self.use_oracle = os.getenv('USE_ORACLE_DB', 'true').lower() == 'true'
         
         print(f"[ASI:One] Initialized")
         print(f"[ASI:One] Base URL: {self.base_url}")
         print(f"[ASI:One] Analysis Model: {self.analysis_model} (timeout: {config.ANALYSIS_TIMEOUT}s)")
         print(f"[ASI:One] Agentic Model: {self.agentic_model} (timeout: {config.AGENTIC_TIMEOUT}s)")
         print(f"[ASI:One] API Key present: {bool(self.api_key)}")
-        print(f"[ASI:One] Cached agents loaded: {sum(len(v) for v in self.agent_cache.values())} agents across {len(self.agent_cache)} categories")
-        print(f"[ASI:One] Interest tracking: {len(self.agent_interest)} agents tracked")
+        print(f"[ASI:One] Storage: {'Oracle Database' if self.use_oracle else 'Local files'}")
     
     def _get_headers(self, session_id: Optional[str] = None) -> Dict[str, str]:
         """Get HTTP headers for API requests."""
@@ -79,105 +73,57 @@ class ASIOneClient:
         print(f"[ASI:One] Created fresh session: {session_id}")
         return session_id
     
-    def _load_cache(self) -> Dict[str, List[Dict[str, Any]]]:
-        """Load agent cache from disk."""
-        if os.path.exists(self.cache_file):
-            try:
-                with open(self.cache_file, 'rb') as f:
-                    cache = pickle.load(f)
-                    print(f"[ASI:One] Loaded agent cache from {self.cache_file}")
-                    return cache
-            except Exception as e:
-                print(f"[ASI:One] Error loading cache: {e}")
-        return {}
+    async def _initialize_storage(self):
+        """Initialize storage backend (Oracle or local files)."""
+        if self.use_oracle:
+            await oracle_client.initialize()
+            print(f"[ASI:One] Using Oracle database for storage")
     
-    def _load_interest(self) -> Dict[str, Dict[str, Any]]:
-        """Load agent interest tracking from disk."""
-        if os.path.exists(self.interest_file):
-            try:
-                with open(self.interest_file, 'rb') as f:
-                    interest = pickle.load(f)
-                    print(f"[ASI:One] Loaded agent interest from {self.interest_file}")
-                    return interest
-            except Exception as e:
-                print(f"[ASI:One] Error loading interest data: {e}")
-        return {}
-    
-    def _save_interest(self):
-        """Save agent interest tracking to disk."""
-        try:
-            with open(self.interest_file, 'wb') as f:
-                pickle.dump(self.agent_interest, f)
-            print(f"[ASI:One] Saved agent interest to {self.interest_file}")
-        except Exception as e:
-            print(f"[ASI:One] Error saving interest data: {e}")
-    
-    def _save_cache(self):
-        """Save agent cache to disk."""
-        try:
-            with open(self.cache_file, 'wb') as f:
-                pickle.dump(self.agent_cache, f)
-            print(f"[ASI:One] Saved agent cache to {self.cache_file}")
-        except Exception as e:
-            print(f"[ASI:One] Error saving cache: {e}")
-    
-    def _add_to_cache(self, query: str, agents: List[Dict[str, Any]]):
+    async def _add_to_cache(self, query: str, agents: List[Dict[str, Any]]):
         """Add discovered agents to cache."""
-        cache_key = query.lower().strip()
-        if cache_key not in self.agent_cache:
-            self.agent_cache[cache_key] = []
-        
-        # Add new agents, avoiding duplicates by address
-        existing_addresses = {a.get('address') for a in self.agent_cache[cache_key]}
-        for agent in agents:
-            if agent.get('address') and agent['address'] not in existing_addresses:
-                agent['cached_at'] = datetime.now().isoformat()
-                self.agent_cache[cache_key].append(agent)
-                existing_addresses.add(agent['address'])
-        
-        self._save_cache()
+        if self.use_oracle:
+            for agent in agents:
+                if agent.get('address'):
+                    await oracle_client.save_agent_cache(query, agent)
         print(f"[ASI:One] Added {len(agents)} agents to cache for '{query}'")
     
-    def _get_from_cache(self, queries: List[Dict[str, str]], max_agents: int) -> List[Dict[str, Any]]:
+    async def _get_from_cache(self, queries: List[Dict[str, str]], max_agents: int) -> List[Dict[str, Any]]:
         """Retrieve agents from cache based on queries."""
-        cached_agents = []
-        
-        for query in queries:
-            cache_key = query['query'].lower().strip()
-            if cache_key in self.agent_cache:
-                agents = self.agent_cache[cache_key]
-                print(f"[ASI:One] Found {len(agents)} cached agents for '{query['query']}'")
-                for agent in agents:
-                    if len(cached_agents) < max_agents:
-                        agent_copy = agent.copy()
-                        agent_copy['relevance'] = query['reason']
-                        agent_copy['source'] = 'cache'
-                        
-                        # Enrich with interest data if available
-                        address = agent_copy.get('address')
-                        if address and address in self.agent_interest:
-                            agent_copy['appearance_count'] = self.agent_interest[address]['appearance_count']
-                            agent_copy['interest_count'] = self.agent_interest[address]['interest_count']
-                        
-                        cached_agents.append(agent_copy)
-        
-        return cached_agents[:max_agents]
+        if self.use_oracle:
+            query_strings = [q['query'] for q in queries]
+            cached_agents = await oracle_client.get_agent_cache(query_strings, max_agents)
+            
+            # Enrich with relevance and interest data
+            for agent in cached_agents:
+                # Find matching query for relevance
+                for query in queries:
+                    if query['query'].lower() == agent.get('query', '').lower():
+                        agent['relevance'] = query.get('reason', '')
+                        break
+                
+                # Add interest data
+                address = agent.get('address')
+                if address:
+                    interest_data = await oracle_client.get_agent_interest_data(address)
+                    if interest_data:
+                        agent.update(interest_data)
+            
+            return cached_agents
+        return []
     
-    def add_accepted_agent(self, agent: Dict[str, Any], query: str):
-        """
-        Manually add an accepted/selected agent to the cache.
+    async def add_accepted_agent(self, agent: Dict[str, Any], query: str):
+        """Manually add an accepted/selected agent to the cache.
         Call this when a user explicitly accepts or uses an agent.
         
         Args:
             agent: The agent data to cache
             query: The query/category this agent is relevant for
         """
-        self._add_to_cache(query, [agent])
+        await self._add_to_cache(query, [agent])
         print(f"[ASI:One] User accepted agent '{agent.get('name')}' for '{query}'")
     
-    def mark_agent_interest(self, agent: Dict[str, Any]):
-        """
-        Mark that a user is interested in an agent.
+    async def mark_agent_interest(self, agent: Dict[str, Any]):
+        """Mark that a user is interested in an agent.
         Tracks appearance count and user interest separately.
         
         Args:
@@ -188,29 +134,13 @@ class ASIOneClient:
             print(f"[ASI:One] Cannot track interest - agent has no address")
             return
         
-        if address not in self.agent_interest:
-            # First time seeing this agent
-            self.agent_interest[address] = {
-                'name': agent.get('name', 'Unknown'),
-                'description': agent.get('description', ''),
-                'address': address,
-                'capabilities': agent.get('capabilities', []),
-                'appearance_count': 0,
-                'interest_count': 0,
-                'first_seen': datetime.now().isoformat(),
-                'last_seen': datetime.now().isoformat(),
-            }
+        if self.use_oracle:
+            await oracle_client.save_agent_interest(agent, 'interest')
         
-        # Increment interest count
-        self.agent_interest[address]['interest_count'] += 1
-        self.agent_interest[address]['last_seen'] = datetime.now().isoformat()
-        
-        self._save_interest()
-        print(f"[ASI:One] User marked interest in '{agent.get('name')}' (total interest: {self.agent_interest[address]['interest_count']})")
+        print(f"[ASI:One] User marked interest in '{agent.get('name')}'")
     
-    def track_agent_appearance(self, agent: Dict[str, Any]):
-        """
-        Track that an agent appeared in search results.
+    async def track_agent_appearance(self, agent: Dict[str, Any]):
+        """Track that an agent appeared in search results.
         Called automatically when agents are discovered.
         
         Args:
@@ -220,27 +150,11 @@ class ASIOneClient:
         if not address:
             return
         
-        if address not in self.agent_interest:
-            self.agent_interest[address] = {
-                'name': agent.get('name', 'Unknown'),
-                'description': agent.get('description', ''),
-                'address': address,
-                'capabilities': agent.get('capabilities', []),
-                'appearance_count': 0,
-                'interest_count': 0,
-                'first_seen': datetime.now().isoformat(),
-                'last_seen': datetime.now().isoformat(),
-            }
-        
-        # Increment appearance count
-        self.agent_interest[address]['appearance_count'] += 1
-        self.agent_interest[address]['last_seen'] = datetime.now().isoformat()
-        
-        self._save_interest()
+        if self.use_oracle:
+            await oracle_client.save_agent_interest(agent, 'appearance')
     
-    def get_interested_agents(self, min_interest: int = 1) -> List[Dict[str, Any]]:
-        """
-        Get all agents the user has marked interest in.
+    async def get_interested_agents(self, min_interest: int = 1) -> List[Dict[str, Any]]:
+        """Get all agents the user has marked interest in.
         
         Args:
             min_interest: Minimum interest count to include
@@ -248,13 +162,9 @@ class ASIOneClient:
         Returns:
             List of agents sorted by interest count (descending)
         """
-        interested = [
-            agent for agent in self.agent_interest.values()
-            if agent['interest_count'] >= min_interest
-        ]
-        # Sort by interest count, then appearance count
-        interested.sort(key=lambda x: (x['interest_count'], x['appearance_count']), reverse=True)
-        return interested
+        if self.use_oracle:
+            return await oracle_client.get_interested_agents(min_interest)
+        return []
 
     async def analyze_conversation(
         self, 
@@ -414,23 +324,25 @@ JSON only: [{{"name":"","description":"","address":"agent1q...","capabilities":[
                 
                 # Track agent appearances
                 for agent in agents:
-                    self.track_agent_appearance(agent)
+                    await self.track_agent_appearance(agent)
                 
                 # Cache the discovered agents
                 for query in search_queries:
-                    self._add_to_cache(query['query'], agents)
+                    await self._add_to_cache(query['query'], agents)
                 
                 # Enrich agents with interest data
-                for agent in agents:
-                    address = agent.get('address')
-                    if address and address in self.agent_interest:
-                        agent['appearance_count'] = self.agent_interest[address]['appearance_count']
-                        agent['interest_count'] = self.agent_interest[address]['interest_count']
+                if self.use_oracle:
+                    for agent in agents:
+                        address = agent.get('address')
+                        if address:
+                            interest_data = await oracle_client.get_agent_interest_data(address)
+                            if interest_data:
+                                agent.update(interest_data)
                 
                 return agents
             else:
                 print(f"[ASI:One] ⚠️ No agents parsed - checking cache")
-                cached = self._get_from_cache(search_queries, max_agents)
+                cached = await self._get_from_cache(search_queries, max_agents)
                 if cached:
                     print(f"[ASI:One] ✅ Returning {len(cached)} agents from cache")
                     return cached
@@ -513,6 +425,8 @@ JSON only: [{{"name":"","description":"","address":"agent1q...","capabilities":[
         print("[ASI:One] Closing client connections")
         await self.client.aclose()
         await self.agentic_client.aclose()
+        if self.use_oracle:
+            await oracle_client.close()
 
 
 # Singleton instance

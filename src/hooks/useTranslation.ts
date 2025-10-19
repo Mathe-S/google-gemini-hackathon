@@ -4,27 +4,30 @@
  */
 
 import { useState, useCallback, useRef, useEffect } from "react";
+import { translateWithGemini, translateBatchWithGemini } from "~/lib/gemini-translator";
 
-// Type definitions for Chrome Translation API
-interface TranslationLanguageOptions {
+// Type definitions for Chrome Translator API
+interface TranslatorInstance {
+  translate(text: string): Promise<string>;
+  translateStreaming(text: string): AsyncIterable<string>;
+}
+
+interface TranslatorOptions {
   sourceLanguage: string;
   targetLanguage: string;
+  monitor?: (monitor: {
+    addEventListener(event: string, callback: (e: { loaded: number }) => void): void;
+  }) => void;
 }
 
-interface Translator {
-  translate(text: string): Promise<string>;
+interface TranslatorAPI {
+  availability(options: { sourceLanguage: string; targetLanguage: string }): Promise<string>;
+  create(options: TranslatorOptions): Promise<TranslatorInstance>;
 }
 
-interface TranslationAPI {
-  canTranslate(options: TranslationLanguageOptions): Promise<string>;
-  createTranslator(options: TranslationLanguageOptions): Promise<Translator>;
-}
-
-// Extend window interface
+// Extend global interface
 declare global {
-  interface Window {
-    translation?: TranslationAPI;
-  }
+  const Translator: TranslatorAPI | undefined;
 }
 
 interface UseTranslationOptions {
@@ -37,39 +40,40 @@ export function useTranslation({
   targetLanguage = "es",
 }: UseTranslationOptions = {}) {
   const [isTranslating, setIsTranslating] = useState(false);
-  const [isAvailable, setIsAvailable] = useState(false);
+  const [isAvailable, setIsAvailable] = useState(true); // Always available with Gemini fallback
   const [error, setError] = useState<string | null>(null);
-  const translatorRef = useRef<Translator | null>(null);
+  const [useChromeAPI, setUseChromeAPI] = useState(false);
+  const translatorRef = useRef<TranslatorInstance | null>(null);
 
-  // Check if Translation API is available
+  // Check if Chrome Translation API is available (optional enhancement)
   useEffect(() => {
     const checkAvailability = async () => {
-      if (!window.translation) {
-        setError("Translation API not available in this browser");
-        setIsAvailable(false);
+      console.log('[Translation] Checking Chrome Translation API...');
+      console.log('[Translation] Translator:', typeof Translator);
+      
+      if (typeof Translator === 'undefined') {
+        console.log('[Translation] Chrome API not found, using Gemini fallback');
+        setUseChromeAPI(false);
         return;
       }
 
       try {
-        const canTranslate = await window.translation.canTranslate({
+        const availability = await Translator.availability({
           sourceLanguage,
           targetLanguage,
         });
+        console.log('[Translation] Chrome API availability:', availability);
 
-        if (canTranslate === "no") {
-          setError(`Translation from ${sourceLanguage} to ${targetLanguage} is not supported`);
-          setIsAvailable(false);
-        } else if (canTranslate === "readily") {
-          setIsAvailable(true);
-          setError(null);
-        } else if (canTranslate === "after-download") {
-          setIsAvailable(true);
-          setError("Translation model needs to be downloaded");
+        if (availability === "readily" || availability === "after-download") {
+          setUseChromeAPI(true);
+          console.log('[Translation] Using Chrome Translation API');
+        } else {
+          setUseChromeAPI(false);
+          console.log('[Translation] Using Gemini fallback');
         }
       } catch (err) {
-        console.error("[Translation] Error checking availability:", err);
-        setError("Failed to check translation availability");
-        setIsAvailable(false);
+        console.error("[Translation] Chrome API check failed, using Gemini:", err);
+        setUseChromeAPI(false);
       }
     };
 
@@ -78,7 +82,7 @@ export function useTranslation({
 
   // Initialize translator
   const initializeTranslator = useCallback(async () => {
-    if (!window.translation) {
+    if (typeof Translator === 'undefined') {
       throw new Error("Translation API not available");
     }
 
@@ -87,10 +91,12 @@ export function useTranslation({
     }
 
     try {
-      const translator = await window.translation.createTranslator({
+      console.log('[Translation] Creating translator...');
+      const translator = await Translator.create({
         sourceLanguage,
         targetLanguage,
       });
+      console.log('[Translation] Translator created successfully');
       translatorRef.current = translator;
       return translator;
     } catch (err) {
@@ -110,9 +116,17 @@ export function useTranslation({
       setError(null);
 
       try {
-        const translator = await initializeTranslator();
-        const translatedText = await translator.translate(text);
-        return translatedText;
+        // Try Chrome API first if available, otherwise use Gemini
+        if (useChromeAPI) {
+          console.log('[Translation] Using Chrome API');
+          const translator = await initializeTranslator();
+          const translatedText = await translator.translate(text);
+          return translatedText;
+        } else {
+          console.log('[Translation] Using Gemini API');
+          const translatedText = await translateWithGemini(text, targetLanguage, sourceLanguage);
+          return translatedText;
+        }
       } catch (err) {
         console.error("[Translation] Error translating text:", err);
         setError("Translation failed");
@@ -121,7 +135,7 @@ export function useTranslation({
         setIsTranslating(false);
       }
     },
-    [initializeTranslator],
+    [initializeTranslator, useChromeAPI, targetLanguage, sourceLanguage],
   );
 
   // Translate multiple texts in batch
@@ -135,10 +149,9 @@ export function useTranslation({
       setError(null);
 
       try {
-        const translator = await initializeTranslator();
-        const translations = await Promise.all(
-          texts.map((text) => translator.translate(text)),
-        );
+        // Use Gemini for batch translations (more efficient)
+        console.log('[Translation] Batch translating with Gemini');
+        const translations = await translateBatchWithGemini(texts, targetLanguage, sourceLanguage);
         return translations;
       } catch (err) {
         console.error("[Translation] Error translating batch:", err);
@@ -148,7 +161,7 @@ export function useTranslation({
         setIsTranslating(false);
       }
     },
-    [initializeTranslator],
+    [targetLanguage, sourceLanguage],
   );
 
   // Change target language
