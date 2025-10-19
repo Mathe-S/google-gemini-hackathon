@@ -9,22 +9,10 @@ import { createTRPCContext } from "~/server/api/trpc";
  * This wraps the `createTRPCContext` helper and provides the required context for the tRPC API when
  * handling a HTTP request (e.g. when you make requests from Client Components).
  */
-const createContext = async (req: NextRequest) => {
-  // For webhook endpoints, we need to parse the raw body
-  // This is needed because webhooks POST raw JSON, not tRPC protocol format
-  let rawBodyJson: unknown = undefined;
-  if (req.method === "POST") {
-    try {
-      const clonedReq = req.clone();
-      const rawBody = await clonedReq.text();
-      if (rawBody) {
-        rawBodyJson = JSON.parse(rawBody);
-      }
-    } catch {
-      // Ignore parse errors - not all requests are JSON
-    }
-  }
-
+const createContext = async (
+  req: NextRequest,
+  rawBodyJson?: unknown,
+) => {
   return createTRPCContext({
     headers: req.headers,
     rawBody: rawBodyJson,
@@ -32,12 +20,24 @@ const createContext = async (req: NextRequest) => {
 };
 
 const handler = async (req: NextRequest) => {
-  // Clone and log raw request body in development mode (before tRPC parsing)
-  if (env.NODE_ENV === "development" && req.method === "POST") {
+  // Read the request body once for both logging and context creation
+  // This prevents "Body has already been read" errors
+  let rawBody: string | undefined;
+  let rawBodyJson: unknown = undefined;
+
+  if (req.method === "POST") {
     try {
-      const clonedReq = req.clone();
-      const contentType = clonedReq.headers.get("content-type") ?? "unknown";
-      const rawBody = await clonedReq.text();
+      rawBody = await req.text();
+      if (rawBody) {
+        rawBodyJson = JSON.parse(rawBody);
+      }
+    } catch {
+      // Ignore parse errors - not all requests are JSON
+    }
+
+    // Log raw request body in development mode
+    if (env.NODE_ENV === "development" && rawBody) {
+      const contentType = req.headers.get("content-type") ?? "unknown";
 
       console.log("=".repeat(80));
       console.log("📥 RAW HTTP REQUEST BODY (before tRPC parsing)");
@@ -45,18 +45,24 @@ const handler = async (req: NextRequest) => {
       console.log(`Content-Type: ${contentType}`);
       console.log(`Body Length: ${rawBody.length} bytes`);
       console.log("\nRaw Body:");
-      console.log(rawBody || "(empty)");
+      console.log(rawBody);
       console.log("=".repeat(80));
-    } catch (err) {
-      console.error("Failed to read raw request body:", err);
     }
   }
 
+  // Create a new Request with the same properties but a fresh body
+  // This is necessary because the original request body has been consumed
+  const freshReq = new Request(req.url, {
+    method: req.method,
+    headers: req.headers,
+    body: rawBody,
+  });
+
   return fetchRequestHandler({
     endpoint: "/api/trpc",
-    req,
+    req: freshReq,
     router: appRouter,
-    createContext: () => createContext(req),
+    createContext: () => createContext(req, rawBodyJson),
     onError:
       env.NODE_ENV === "development"
         ? ({ path, error, type, input }) => {

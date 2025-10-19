@@ -8,6 +8,7 @@ import {
   publicProcedure,
 } from "~/server/api/trpc";
 import { users } from "~/server/db/schema";
+import { generateConnectionCode } from "~/lib/connection-code-generator";
 
 export const userRouter = createTRPCRouter({
   /**
@@ -115,4 +116,59 @@ export const userRouter = createTRPCRouter({
       await ctx.db.delete(users).where(eq(users.id, input.id));
       return { success: true };
     }),
+
+  /**
+   * Generate a connection code for linking Telegram account
+   * Returns a code that expires in 15 minutes
+   */
+  generateTelegramConnectionCode: protectedProcedure.mutation(
+    async ({ ctx }) => {
+      const code = generateConnectionCode();
+      const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes from now
+
+      // Update user with connection token and expiry
+      await ctx.db
+        .update(users)
+        .set({
+          telegramConnectionToken: code,
+          telegramConnectionTokenExpiry: expiresAt,
+        })
+        .where(eq(users.id, ctx.userId));
+
+      return {
+        code,
+        expiresAt,
+      };
+    },
+  ),
+
+  /**
+   * Get the current user's Telegram connection status
+   */
+  getTelegramConnectionStatus: protectedProcedure.query(async ({ ctx }) => {
+    const user = await ctx.db.query.users.findFirst({
+      where: eq(users.id, ctx.userId),
+    });
+
+    return {
+      isConnected: !!user?.telegramId,
+      telegramId: user?.telegramId ? String(user.telegramId) : null,
+    };
+  }),
+
+  /**
+   * Disconnect Telegram account from the user
+   */
+  disconnectTelegram: protectedProcedure.mutation(async ({ ctx }) => {
+    await ctx.db
+      .update(users)
+      .set({
+        telegramId: null,
+        telegramConnectionToken: null,
+        telegramConnectionTokenExpiry: null,
+      })
+      .where(eq(users.id, ctx.userId));
+
+    return { success: true };
+  }),
 });
