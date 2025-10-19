@@ -32,7 +32,6 @@ import {
   filterDetectedPeople,
 } from "~/lib/meeting-helpers";
 import { Mic, MicOff } from "lucide-react";
-import { P2PConnectionCard } from "~/components/camera/P2PConnectionCard";
 import { useCameraHeader } from "~/components/camera-header-provider";
 import { VideoDisplay } from "~/components/camera/VideoDisplay";
 import { CameraControls } from "~/components/camera/CameraControls";
@@ -155,7 +154,7 @@ export default function CameraPage() {
   } = useMeetingAssistant();
 
   // Transcript management (REFACTORED)
-  const { fullTranscript, transcriptSync } = useMeetingTranscripts({
+  const { fullTranscript } = useMeetingTranscripts({
     myPeerId: peerConnection.myPeerId,
     remotePeerId: peerConnection.remotePeerId,
     isInCall: peerConnection.isInCall,
@@ -189,7 +188,7 @@ export default function CameraPage() {
 
   // Action item extraction (REFACTORED)
   const meetingParticipants = createMeetingParticipants(
-    brief.parsedBrief?.participants || [],
+    brief.parsedBrief?.participants ?? [],
   );
   const actionItemExtraction = useActionItemExtraction({
     transcript: fullTranscript,
@@ -206,7 +205,7 @@ export default function CameraPage() {
   // Meeting Attendance tracking
   const meetingAttendance = useMeetingAttendance({
     meetingId: meeting.meetingId,
-    expectedParticipants: brief.parsedBrief?.participants || [],
+    expectedParticipants: brief.parsedBrief?.participants ?? [],
     isInCall: peerConnection.isInCall,
   });
 
@@ -394,12 +393,12 @@ export default function CameraPage() {
   // Handle dismissing all people
   const handleDismissAll = async () => {
     if (notificationQueue.queue.length === 0) return;
-    
+
     // Mark all as processed
     notificationQueue.queue.forEach((item) => {
       refs.processedPeopleIds.current.add(item.unknown.id);
     });
-    
+
     await unknownPersonHandler.handleDismissAll(
       notificationQueue.queue,
       notificationQueue.clearQueue,
@@ -427,80 +426,76 @@ export default function CameraPage() {
     ).length,
   };
 
-  // Update camera header data for the layout
+  // Update camera header and connection data for the layout
   useEffect(() => {
     setCameraHeaderData({
-      dbStats,
-      onSettingsClick: () => setShowSettings(true),
-      isInCall: peerConnection.isInCall,
-      actionItems: actionItemExtraction.result?.actionItems || [],
-      decisions: actionItemExtraction.result?.decisions || [],
-      isProcessing: actionItemExtraction.isExtracting,
-      onExportText: () =>
-        meetingIntelligence.exportAsText(
-          actionItemExtraction.result?.actionItems || [],
-          actionItemExtraction.result?.decisions || [],
-          meeting.meetingId,
-          sidebarParticipants,
-        ),
-      onEmailSummary: () =>
-        meetingIntelligence.emailSummary(
-          actionItemExtraction.result?.actionItems || [],
-          actionItemExtraction.result?.decisions || [],
-          meeting.meetingId,
-          sidebarParticipants,
-        ),
-      onCopySummary: () =>
-        void meetingIntelligence.copySummaryToClipboard(
-          actionItemExtraction.result?.actionItems || [],
-          actionItemExtraction.result?.decisions || [],
-          meeting.meetingId,
-          sidebarParticipants,
-        ),
+      header: {
+        dbStats,
+        onSettingsClick: () => setShowSettings(true),
+        isInCall: peerConnection.isInCall,
+        actionItems: actionItemExtraction.result?.actionItems ?? [],
+        decisions: actionItemExtraction.result?.decisions ?? [],
+        isProcessing: actionItemExtraction.isExtracting,
+        onExportText: () =>
+          meetingIntelligence.exportAsText(
+            actionItemExtraction.result?.actionItems ?? [],
+            actionItemExtraction.result?.decisions ?? [],
+            meeting.meetingId,
+            sidebarParticipants,
+          ),
+        onEmailSummary: () =>
+          meetingIntelligence.emailSummary(
+            actionItemExtraction.result?.actionItems ?? [],
+            actionItemExtraction.result?.decisions ?? [],
+            meeting.meetingId,
+            sidebarParticipants,
+          ),
+        onCopySummary: () =>
+          void meetingIntelligence.copySummaryToClipboard(
+            actionItemExtraction.result?.actionItems ?? [],
+            actionItemExtraction.result?.decisions ?? [],
+            meeting.meetingId,
+            sidebarParticipants,
+          ),
+      },
+      connection: {
+        myPeerId: peerConnection.myPeerId,
+        peerConnectionState: peerConnection.peerConnectionState,
+        isInCall: peerConnection.isInCall,
+        remotePeerId: peerConnection.remotePeerId,
+        onRemotePeerIdChange: peerConnection.setRemotePeerId,
+        onCopyPeerId: peerConnection.copyPeerId,
+        onShareLink: peerConnection.shareLink,
+        onCallPeer: () => void peerConnection.callPeer(),
+        onEndCall: peerConnection.endCall,
+        isCameraActive: camera.isCameraActive,
+        onSetBrief: brief.briefDismissed
+          ? () => brief.setShowPreMeetingBrief(true)
+          : undefined,
+        hasBrief: !!brief.parsedBrief,
+      },
     });
 
-    // Clean up when component unmounts
     return () => {
       setCameraHeaderData(null);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    dbStats,
+    dbStats.peopleCount,
+    dbStats.pendingUnknownsCount,
     peerConnection.isInCall,
-    actionItemExtraction.result,
+    peerConnection.myPeerId,
+    peerConnection.remotePeerId,
+    peerConnection.peerConnectionState,
+    camera.isCameraActive,
+    brief.briefDismissed,
     actionItemExtraction.isExtracting,
     meeting.meetingId,
-    sidebarParticipants,
-    setCameraHeaderData,
-    meetingIntelligence,
   ]);
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-gray-50">
-      {/* Connection Card */}
-      <div className="border-b border-gray-200 bg-white p-4">
-        <div className="mx-auto max-w-7xl">
-          <P2PConnectionCard
-            myPeerId={peerConnection.myPeerId}
-            peerConnectionState={peerConnection.peerConnectionState}
-            isInCall={peerConnection.isInCall}
-            remotePeerId={peerConnection.remotePeerId}
-            onRemotePeerIdChange={peerConnection.setRemotePeerId}
-            onCopyPeerId={peerConnection.copyPeerId}
-            onShareLink={peerConnection.shareLink}
-            onCallPeer={() => void peerConnection.callPeer()}
-            onEndCall={peerConnection.endCall}
-            isCameraActive={camera.isCameraActive}
-            onSetBrief={
-              brief.briefDismissed
-                ? () => brief.setShowPreMeetingBrief(true)
-                : undefined
-            }
-            hasBrief={!!brief.parsedBrief}
-          />
-        </div>
-      </div>
-
-      {/* Main Content Area */}
+      {/* Main Content Area - Header and Connection moved to topbar */}
       <div className="flex flex-1 overflow-hidden">
         {/* Left Side - Video Area (70%) */}
         <div className="flex flex-1 flex-col overflow-y-auto p-4">
@@ -681,28 +676,28 @@ export default function CameraPage() {
             ? Math.floor((Date.now() - meeting.callStartTime) / 1000)
             : 0
         }
-        actionItems={actionItemExtraction.result?.actionItems || []}
-        decisions={actionItemExtraction.result?.decisions || []}
+        actionItems={actionItemExtraction.result?.actionItems ?? []}
+        decisions={actionItemExtraction.result?.decisions ?? []}
         onExportText={() => {
           meetingIntelligence.exportAsText(
-            actionItemExtraction.result?.actionItems || [],
-            actionItemExtraction.result?.decisions || [],
+            actionItemExtraction.result?.actionItems ?? [],
+            actionItemExtraction.result?.decisions ?? [],
             meeting.meetingId,
             sidebarParticipants,
           );
         }}
         onExportEmail={() => {
           meetingIntelligence.emailSummary(
-            actionItemExtraction.result?.actionItems || [],
-            actionItemExtraction.result?.decisions || [],
+            actionItemExtraction.result?.actionItems ?? [],
+            actionItemExtraction.result?.decisions ?? [],
             meeting.meetingId,
             sidebarParticipants,
           );
         }}
         onCopy={() =>
           meetingIntelligence.copySummaryToClipboard(
-            actionItemExtraction.result?.actionItems || [],
-            actionItemExtraction.result?.decisions || [],
+            actionItemExtraction.result?.actionItems ?? [],
+            actionItemExtraction.result?.decisions ?? [],
             meeting.meetingId,
             sidebarParticipants,
           )

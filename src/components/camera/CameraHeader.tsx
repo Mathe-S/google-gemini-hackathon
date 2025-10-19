@@ -177,10 +177,10 @@ export function CameraHeader({
                               {decision.description}
                             </div>
                             {decision.participants && decision.participants.length > 0 && (
-                              <div className="mt-1 text-xs text-gray-600">
-                                Participants: {decision.participants.join(", ")}
-                              </div>
-                            )}
+                                <div className="mt-1 text-xs text-gray-600">
+                                  Participants: {decision.participants.join(", ")}
+                                </div>
+                              )}
                           </div>
                         ))}
                       </div>
@@ -195,7 +195,7 @@ export function CameraHeader({
                         No action items or decisions detected yet.
                       </p>
                       <p className="mt-1 text-xs">
-                        They'll appear here as the meeting progresses.
+                        They&apos;ll appear here as the meeting progresses.
                       </p>
                     </div>
                   )}

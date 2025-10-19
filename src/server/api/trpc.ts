@@ -120,7 +120,7 @@ const loggingMiddleware = t.middleware(async ({ next, path, type, ctx }) => {
         }
       } catch {
         // If JSON.stringify fails, try to convert to string safely
-        // eslint-disable-next-line @typescript-eslint/no-base-to-string
+         
         console.log(JSON.stringify(ctx.rawBody));
       }
     }
