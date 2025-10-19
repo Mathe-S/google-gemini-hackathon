@@ -9,13 +9,6 @@ import {
 
 const routes = [
   {
-    href: "/meet",
-    title: "Meeting Assistant",
-    description:
-      "AI-powered meeting assistant with real-time transcription and insights",
-    icon: "🎥",
-  },
-  {
     href: "/camera",
     title: "Camera",
     description: "Face recognition and camera management",

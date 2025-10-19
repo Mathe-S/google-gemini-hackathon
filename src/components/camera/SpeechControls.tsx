@@ -1,5 +1,5 @@
 import { Button } from "~/components/ui/button";
-import { LiveTranscript } from "~/components/meet/LiveTranscript";
+import { LiveTranscript } from "~/components/camera/LiveTranscript";
 import type { MeetingStatus } from "~/types/meeting";
 
 interface SpeechControlsProps {
