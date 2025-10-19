@@ -75,3 +75,7 @@ wheels/
 *.egg-info/
 .installed.cfg
 *.egg
+
+agent_recommender/wallet
+
+*.zip

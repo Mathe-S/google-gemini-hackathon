@@ -134,30 +134,36 @@ export async function processUnknownFaces(
 
     const { face } = result;
 
-    // Check if this face has been permanently dismissed
-    const isDismissed = await isDismissedPerson(
-      face.descriptor,
-      DEFAULT_CONFIG.unknownThreshold,
-    );
+    try {
+      // Check if this face has been permanently dismissed
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call
+      const isDismissed = await isDismissedPerson(
+        face.descriptor,
+        DEFAULT_CONFIG.unknownThreshold,
+      );
 
-    if (isDismissed) {
-      // Skip this face - it's been permanently dismissed
-      continue;
-    }
+      if (isDismissed) {
+        // Skip this face - it's been permanently dismissed
+        continue;
+      }
 
-    // Check if this unknown face is similar to any existing pending unknown
-    const similarUnknownId = await findSimilarPendingUnknown(
-      face.descriptor,
-      DEFAULT_CONFIG.unknownThreshold,
-    );
+      // Check if this unknown face is similar to any existing pending unknown
+      const similarUnknownId = await findSimilarPendingUnknown(
+        face.descriptor,
+        DEFAULT_CONFIG.unknownThreshold,
+      );
 
-    if (similarUnknownId) {
-      // Increment detection count for existing unknown
-      await updatePendingUnknownCount(similarUnknownId);
-    } else {
-      // Add as new pending unknown
-      const faceImage = extractFaceImage(input, face.bbox);
-      await addPendingUnknown(face.descriptor, faceImage);
+      if (similarUnknownId) {
+        // Increment detection count for existing unknown
+        await updatePendingUnknownCount(similarUnknownId);
+      } else {
+        // Add as new pending unknown
+        const faceImage = extractFaceImage(input, face.bbox);
+        await addPendingUnknown(face.descriptor, faceImage);
+      }
+    } catch (error) {
+      // Log error but continue processing other faces
+      console.error("[FaceRecognition] Error processing unknown face:", error);
     }
   }
 }
@@ -168,19 +174,25 @@ export async function processUnknownFaces(
  *
  * @param input - Video element or canvas
  * @param config - Recognition configuration
+ * @param onUnknownsProcessed - Optional callback when unknown faces are saved to database
  * @returns Recognition results
  */
 export async function recognizeAndProcessFaces(
   input: HTMLVideoElement | HTMLCanvasElement,
   config: Partial<RecognitionConfig> = {},
+  onUnknownsProcessed?: () => void,
 ): Promise<RecognitionResult[]> {
   const results = await recognizeFaces(input, config);
 
-  // Process unknown faces in the background
+  // Process unknown faces in the background to avoid blocking
+  // Call callback after database writes complete
   const unknownFaces = results.filter((r) => r.isUnknown);
+
   if (unknownFaces.length > 0) {
-    // Don't await - process in background
-    void processUnknownFaces(input, unknownFaces);
+    void processUnknownFaces(input, unknownFaces).then(() => {
+      // Notify after database writes complete
+      onUnknownsProcessed?.();
+    });
   }
 
   return results;

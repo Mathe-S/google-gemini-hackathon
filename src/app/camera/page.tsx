@@ -92,14 +92,7 @@ export default function CameraPage() {
 
   // Camera and face detection
   const camera = useCamera({
-    onCameraStart: () => {
-      if (modelsLoaded) {
-        localFaceDetection.startDetection();
-      }
-    },
-    onCameraStop: () => {
-      localFaceDetection.stopDetection();
-    },
+    // No callbacks needed - useFaceDetection has auto-start/stop logic
   });
 
   const localFaceDetection = useFaceDetection({
@@ -297,18 +290,46 @@ export default function CameraPage() {
       const updateCanvasSize = () => {
         const video = camera.videoRef.current;
         const canvas = canvasRef.current;
-        if (video && canvas) {
+        if (video && canvas && video.videoWidth > 0) {
           canvas.width = video.videoWidth;
           canvas.height = video.videoHeight;
         }
       };
 
       const video = camera.videoRef.current;
+
+      // Listen to multiple events to ensure we catch when video dimensions are available
       video.addEventListener("loadedmetadata", updateCanvasSize);
-      return () =>
+      video.addEventListener("loadeddata", updateCanvasSize);
+      video.addEventListener("canplay", updateCanvasSize);
+
+      // Also try to set size immediately if video is already loaded
+      if (video.readyState >= 2 && video.videoWidth > 0) {
+        updateCanvasSize();
+      }
+
+      // Fallback: check periodically for the first second
+      const checkInterval = setInterval(() => {
+        if (video.videoWidth > 0) {
+          updateCanvasSize();
+          clearInterval(checkInterval);
+        }
+      }, 100);
+
+      // Clear interval after 2 seconds
+      const timeoutId = setTimeout(() => {
+        clearInterval(checkInterval);
+      }, 2000);
+
+      return () => {
         video.removeEventListener("loadedmetadata", updateCanvasSize);
+        video.removeEventListener("loadeddata", updateCanvasSize);
+        video.removeEventListener("canplay", updateCanvasSize);
+        clearInterval(checkInterval);
+        clearTimeout(timeoutId);
+      };
     }
-  }, [camera.videoRef]);
+  }, [camera.videoRef, camera.isCameraActive]);
 
   // Set up remote video stream and canvas
   useEffect(() => {
@@ -323,15 +344,35 @@ export default function CameraPage() {
       }
 
       const updateCanvasSize = () => {
-        if (video && canvas) {
+        if (video && canvas && video.videoWidth > 0) {
           canvas.width = video.videoWidth;
           canvas.height = video.videoHeight;
         }
       };
 
       video.addEventListener("loadedmetadata", updateCanvasSize);
-      return () =>
+      video.addEventListener("loadeddata", updateCanvasSize);
+      video.addEventListener("canplay", updateCanvasSize);
+
+      // Fallback interval
+      const checkInterval = setInterval(() => {
+        if (video.videoWidth > 0) {
+          updateCanvasSize();
+          clearInterval(checkInterval);
+        }
+      }, 100);
+
+      const timeoutId = setTimeout(() => {
+        clearInterval(checkInterval);
+      }, 2000);
+
+      return () => {
         video.removeEventListener("loadedmetadata", updateCanvasSize);
+        video.removeEventListener("loadeddata", updateCanvasSize);
+        video.removeEventListener("canplay", updateCanvasSize);
+        clearInterval(checkInterval);
+        clearTimeout(timeoutId);
+      };
     }
   }, [peerConnection.remoteStream]);
 

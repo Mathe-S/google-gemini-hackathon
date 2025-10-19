@@ -82,12 +82,12 @@ export function VideoDisplay({
           className="h-full w-full cursor-pointer object-cover"
           onClick={() => handleVideoClick(localVideoRef)}
         />
-        {settings.showOverlay && localRecognitionEnabled && (
-          <canvas
-            ref={localCanvasRef}
-            className="pointer-events-none absolute top-0 left-0 h-full w-full"
-          />
-        )}
+        <canvas
+          ref={localCanvasRef}
+          className={`pointer-events-none absolute top-0 left-0 h-full w-full ${
+            settings.showOverlay && localRecognitionEnabled ? "" : "hidden"
+          }`}
+        />
         {!isCameraActive && (isCameraStarting || isModelsLoading) && (
           <div className="absolute inset-0 flex items-center justify-center text-white">
             <p>{isModelsLoading ? "Loading models..." : "Loading camera..."}</p>
@@ -126,12 +126,12 @@ export function VideoDisplay({
             onClick={() => handleVideoClick(remoteVideoRef)}
             title="Click to play if video doesn't start"
           />
-          {settings.showOverlay && remoteRecognitionEnabled && (
-            <canvas
-              ref={remoteCanvasRef}
-              className="pointer-events-none absolute top-0 left-0 h-full w-full"
-            />
-          )}
+          <canvas
+            ref={remoteCanvasRef}
+            className={`pointer-events-none absolute top-0 left-0 h-full w-full ${
+              settings.showOverlay && remoteRecognitionEnabled ? "" : "hidden"
+            }`}
+          />
           {!hasRemoteStream && (
             <div className="absolute inset-0 flex items-center justify-center text-white">
               <p>Waiting for remote stream...</p>
