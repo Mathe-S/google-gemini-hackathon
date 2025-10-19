@@ -39,6 +39,7 @@ export default function CameraPage() {
   const detectionIntervalRef = useRef<NodeJS.Timeout | undefined>(undefined);
 
   const [isCameraActive, setIsCameraActive] = useState(false);
+  const [isCameraStarting, setIsCameraStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
 
@@ -136,6 +137,7 @@ export default function CameraPage() {
   const startCamera = async () => {
     try {
       setError(null);
+      setIsCameraStarting(true);
       const mediaStream = await navigator.mediaDevices.getUserMedia({
         video: {
           width: { ideal: 1280 },
@@ -149,6 +151,7 @@ export default function CameraPage() {
         videoRef.current.srcObject = mediaStream;
         setStream(mediaStream);
         setIsCameraActive(true);
+        setIsCameraStarting(false);
 
         // Start face detection if models are loaded
         if (modelsLoaded) {
@@ -157,6 +160,7 @@ export default function CameraPage() {
       }
     } catch (err) {
       console.error("Error accessing camera:", err);
+      setIsCameraStarting(false);
       if (err instanceof Error) {
         setError(`Failed to access camera: ${err.message}`);
       } else {
@@ -172,6 +176,7 @@ export default function CameraPage() {
       stream.getTracks().forEach((track) => track.stop());
       setStream(null);
       setIsCameraActive(false);
+      setIsCameraStarting(false);
       if (videoRef.current) {
         videoRef.current.srcObject = null;
       }
@@ -314,9 +319,16 @@ export default function CameraPage() {
         // Refresh notification queue
         setNotificationRefreshTrigger((prev) => prev + 1);
 
-        toast.success(`Added ${name} to recognized people!`, {
-          description: `Captured ${result.capturedCount} face samples`,
-        });
+        // Show different messages for new vs updated people
+        if (result.wasUpdated) {
+          toast.success(`Updated ${name} with new face samples!`, {
+            description: `Added ${result.capturedCount} more samples to improve recognition`,
+          });
+        } else {
+          toast.success(`Added ${name} to recognized people!`, {
+            description: `Captured ${result.capturedCount} face samples`,
+          });
+        }
       } else {
         toast.error("Failed to capture face samples", {
           description: result.error ?? "Please try again",
@@ -476,15 +488,17 @@ export default function CameraPage() {
                   className="absolute top-0 left-0 h-full w-full"
                 />
               )}
-              {!isCameraActive && !error && (
-                <div className="absolute inset-0 flex items-center justify-center text-white">
-                  <p>
-                    {isModelsLoading
-                      ? "Loading models..."
-                      : "Loading camera..."}
-                  </p>
-                </div>
-              )}
+              {!isCameraActive &&
+                !error &&
+                (isCameraStarting || isModelsLoading) && (
+                  <div className="absolute inset-0 flex items-center justify-center text-white">
+                    <p>
+                      {isModelsLoading
+                        ? "Loading models..."
+                        : "Loading camera..."}
+                    </p>
+                  </div>
+                )}
             </div>
 
             {/* Controls */}
@@ -631,8 +645,8 @@ export default function CameraPage() {
         </div>
       </div>
 
-      {/* Unknown Person Notification */}
-      {notificationQueue.currentNotification && (
+      {/* Unknown Person Notification - only show when camera is active */}
+      {isCameraActive && notificationQueue.currentNotification && (
         <UnknownPersonNotification
           unknownId={notificationQueue.currentNotification.unknown.id}
           croppedImage={

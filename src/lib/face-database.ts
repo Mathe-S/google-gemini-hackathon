@@ -85,6 +85,22 @@ export async function initDatabase(): Promise<IDBPDatabase> {
 }
 
 /**
+ * Find a person by name (case-insensitive)
+ */
+export async function findPersonByName(
+  name: string,
+): Promise<Person | undefined> {
+  const db = await initDatabase();
+  const people = (await db.getAll(PEOPLE_STORE)) as Person[];
+
+  // Case-insensitive search
+  const normalizedName = name.toLowerCase().trim();
+  return people.find(
+    (p: Person) => p.name.toLowerCase().trim() === normalizedName,
+  );
+}
+
+/**
  * Add a new person to the database
  */
 export async function addPerson(
@@ -106,6 +122,52 @@ export async function addPerson(
   console.log(`[Face DB] Added person: ${name}`);
 
   return person;
+}
+
+/**
+ * Add a new person or update an existing one with the same name
+ * This prevents duplicate entries when naming unknown people
+ */
+export async function addOrUpdatePerson(
+  name: string,
+  descriptors: Float32Array[],
+  images: string[],
+): Promise<{ person: Person; isNew: boolean }> {
+  const existingPerson = await findPersonByName(name);
+
+  if (existingPerson) {
+    // Person exists - merge the new descriptors and images
+    console.log(
+      `[Face DB] Person "${name}" already exists, merging ${descriptors.length} new descriptors`,
+    );
+
+    const mergedDescriptors = [
+      ...existingPerson.faceDescriptors,
+      ...descriptors.map((d) => Array.from(d)),
+    ];
+
+    const mergedImages = [...existingPerson.referenceImages, ...images];
+
+    await updatePerson(existingPerson.id, {
+      faceDescriptors: mergedDescriptors,
+      referenceImages: mergedImages,
+      lastSeen: Date.now(),
+    });
+
+    const updatedPerson = await getPerson(existingPerson.id);
+    return {
+      person: updatedPerson!,
+      isNew: false,
+    };
+  } else {
+    // Person doesn't exist - create new
+    console.log(`[Face DB] Creating new person: ${name}`);
+    const newPerson = await addPerson(name, descriptors, images);
+    return {
+      person: newPerson,
+      isNew: true,
+    };
+  }
 }
 
 /**

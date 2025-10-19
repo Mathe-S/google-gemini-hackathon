@@ -4,7 +4,7 @@
  */
 
 import { detectFaces, extractFaceImage } from "./face-detection";
-import { addPerson } from "./face-database";
+import { addOrUpdatePerson } from "./face-database";
 
 export interface CaptureProgress {
   current: number;
@@ -18,6 +18,7 @@ export interface CaptureResult {
   personId?: string;
   error?: string;
   capturedCount: number;
+  wasUpdated?: boolean; // true if existing person was updated, false if new person was created
 }
 
 const DEFAULT_CAPTURE_COUNT = 5;
@@ -174,23 +175,30 @@ export async function capturePersonSamples(
     // All samples captured successfully
     reportProgress(captureCount, "completed");
 
-    // Save person to database
+    // Save person to database (or update if exists)
     console.log(
       `[Auto-Capture] Saving person "${personName}" with ${capturedDescriptors.length} samples`,
     );
 
-    const person = await addPerson(
+    const result = await addOrUpdatePerson(
       personName,
       capturedDescriptors,
       capturedImages,
     );
 
-    console.log(`[Auto-Capture] Person saved successfully:`, person.id);
+    if (result.isNew) {
+      console.log(`[Auto-Capture] Created new person:`, result.person.id);
+    } else {
+      console.log(
+        `[Auto-Capture] Updated existing person "${personName}" with ${capturedDescriptors.length} new samples`,
+      );
+    }
 
     return {
       success: true,
-      personId: person.id,
+      personId: result.person.id,
       capturedCount: capturedDescriptors.length,
+      wasUpdated: !result.isNew,
     };
   } catch (error) {
     console.error("[Auto-Capture] Error during capture:", error);
