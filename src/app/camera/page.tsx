@@ -284,14 +284,17 @@ export default function CameraPage() {
     if (modelsLoaded && !camera.isCameraActive && !isModelsLoading) {
       void camera.startCamera();
     }
-
-    return () => {
-      if (camera.stream) {
-        camera.stream.getTracks().forEach((track) => track.stop());
-      }
-    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modelsLoaded]);
+
+  // Cleanup camera stream on unmount
+  useEffect(() => {
+    return () => {
+      console.log("[Camera] Component unmounting, stopping camera");
+      camera.stopCamera();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Refresh notification queue when pending unknowns change
   useEffect(() => {

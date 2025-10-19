@@ -7,6 +7,7 @@ interface UseCameraOptions {
 
 export function useCamera(options: UseCameraOptions = {}) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const [isCameraActive, setIsCameraActive] = useState(false);
   const [isCameraStarting, setIsCameraStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,6 +35,7 @@ export function useCamera(options: UseCameraOptions = {}) {
 
       if (videoRef.current) {
         videoRef.current.srcObject = mediaStream;
+        streamRef.current = mediaStream;
         setStream(mediaStream);
         setIsCameraActive(true);
         setIsCameraStarting(false);
@@ -42,6 +44,7 @@ export function useCamera(options: UseCameraOptions = {}) {
     } catch (err) {
       console.error("Error accessing camera:", err);
       setIsCameraStarting(false);
+      streamRef.current = null;
       if (err instanceof Error) {
         setError(`Failed to access camera: ${err.message}`);
       } else {
@@ -53,17 +56,25 @@ export function useCamera(options: UseCameraOptions = {}) {
   }, [options]);
 
   const stopCamera = useCallback(() => {
-    if (stream) {
-      stream.getTracks().forEach((track) => track.stop());
-      setStream(null);
-      setIsCameraActive(false);
-      setIsCameraStarting(false);
-      if (videoRef.current) {
-        videoRef.current.srcObject = null;
-      }
-      options.onCameraStop?.();
+    console.log(
+      "[useCamera] Stopping camera, stream exists:",
+      !!streamRef.current,
+    );
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => {
+        console.log("[useCamera] Stopping track:", track.kind, track.label);
+        track.stop();
+      });
+      streamRef.current = null;
     }
-  }, [stream, options]);
+    setStream(null);
+    setIsCameraActive(false);
+    setIsCameraStarting(false);
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    options.onCameraStop?.();
+  }, [options]);
 
   return {
     videoRef,
