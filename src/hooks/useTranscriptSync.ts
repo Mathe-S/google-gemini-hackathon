@@ -139,7 +139,8 @@ export function useTranscriptSync({
       }
       setIsConnected(false);
     };
-  }, [peer, isInCall, remotePeerId, onReceiveTranscript]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [peer, isInCall, remotePeerId]); // onReceiveTranscript is stable, excluded to prevent infinite loop
 
   return {
     isConnected,

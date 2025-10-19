@@ -22,8 +22,8 @@ export function CameraHeader({ dbStats, onSettingsClick }: CameraHeaderProps) {
         <Link href="/camera/manage">
           <Button variant="outline">
             <Users className="mr-2 h-4 w-4" />
-            Manage People ({dbStats.peopleCount})
-          </Button>
+             Manage People ({dbStats?.peopleCount ?? 0})
+            </Button>
         </Link>
       </div>
     </div>

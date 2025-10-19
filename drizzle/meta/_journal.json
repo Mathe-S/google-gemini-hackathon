@@ -71,6 +71,13 @@
       "when": 1760860685502,
       "tag": "0009_fancy_glorian",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1760864457121,
+      "tag": "0010_bizarre_jamie_braddock",
+      "breakpoints": true
     }
   ]
 }
