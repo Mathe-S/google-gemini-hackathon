@@ -5,11 +5,13 @@ import { toast } from "sonner";
 interface UsePeerConnectionOptions {
   stream: MediaStream | null;
   remoteVideoRef: React.RefObject<HTMLVideoElement | null>;
+  remoteAudioRef?: React.RefObject<HTMLAudioElement | null>;
 }
 
 export function usePeerConnection({
   stream,
   remoteVideoRef,
+  remoteAudioRef,
 }: UsePeerConnectionOptions) {
   const [peer, setPeer] = useState<Peer | null>(null);
   const [myPeerId, setMyPeerId] = useState<string>("");
@@ -88,6 +90,14 @@ export function usePeerConnection({
             toast.error(
               "Remote video autoplay blocked. Click the video to play.",
             );
+          });
+        }
+        // Set up audio element for remote audio playback
+        if (remoteAudioRef?.current) {
+          remoteAudioRef.current.srcObject = remoteStream;
+          console.log("[P2P] Set srcObject on remote audio element");
+          remoteAudioRef.current.play().catch((err) => {
+            console.error("[P2P] Error playing remote audio:", err);
           });
         }
         setPeerConnectionState("connected");
@@ -175,6 +185,14 @@ export function usePeerConnection({
             );
           });
         }
+        // Set up audio element for remote audio playback
+        if (remoteAudioRef?.current) {
+          remoteAudioRef.current.srcObject = remoteStream;
+          console.log("[P2P] Set srcObject on remote audio element");
+          remoteAudioRef.current.play().catch((err) => {
+            console.error("[P2P] Error playing remote audio:", err);
+          });
+        }
         setPeerConnectionState("connected");
         toast.success("Call connected!");
       });
@@ -216,6 +234,7 @@ export function usePeerConnection({
   }, [call]);
 
   return {
+    peer,
     myPeerId,
     remotePeerId,
     setRemotePeerId,

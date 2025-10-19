@@ -1,6 +1,6 @@
 import { useState, useCallback, type RefObject } from "react";
 import { toast } from "sonner";
-import { getDatabaseStats, removePendingUnknown } from "~/lib/face-database";
+import { getDatabaseStats, removePendingUnknown, addOrUpdatePerson } from "~/lib/face-database";
 import { capturePersonSamples, type CaptureProgress } from "~/lib/auto-capture";
 import type { NotificationQueueItem } from "~/hooks/use-notification-queue";
 
@@ -41,60 +41,90 @@ export function useUnknownPersonHandler({
         onStopDetection();
 
         setIsCapturing(true);
-        setCaptureProgress({ current: 0, total: 8, status: "capturing" });
-
+        
         console.log("[UnknownPersonHandler] Starting capture for:", name);
 
         // Convert the unknown person's descriptor to Float32Array for validation
         const targetDescriptor = new Float32Array(
           notification.unknown.faceDescriptor,
         );
+        
+        // IMMEDIATELY remove from pending unknowns and queue so they don't show up anymore
+        await removePendingUnknown(unknownId);
+        removeFromQueue(unknownId);
+        
+        // Refresh database stats
+        const statsAfterRemoval = await getDatabaseStats();
+        onStatsUpdate(statsAfterRemoval);
+        onRefreshQueue();
+        
+        // Store the original photo first (count as 1/8)
+        const originalDescriptor = targetDescriptor;
+        const originalImage = notification.unknown.croppedImage;
+        
+        console.log("[UnknownPersonHandler] Stored original photo, saving to database...");
+        setCaptureProgress({ current: 1, total: 8, status: "capturing" });
+        
+        // Save the first photo immediately to the database
+        const initialSave = await addOrUpdatePerson(
+          name,
+          [originalDescriptor],
+          [originalImage],
+        );
+        
+        console.log(`[UnknownPersonHandler] Saved initial photo for ${name}`);
+        
+        // Update stats after saving first photo
+        const statsAfterInitial = await getDatabaseStats();
+        onStatsUpdate(statsAfterInitial);
 
-        // Capture multiple face samples with improved quality settings
+        // Capture additional face samples (7 more to reach 8 total)
         // The targetDescriptor ensures we only capture the correct person
         const result = await capturePersonSamples(
           videoRef.current,
           name,
           {
-            captureCount: 8,
+            captureCount: 7, // Capture 7 more (we already have 1)
             intervalMs: 700,
             minConfidence: 0.65,
             minQualityScore: 60,
             enablePreprocessing: true,
             targetDescriptor: targetDescriptor,
             matchThreshold: 0.4,
+            initialDescriptors: [originalDescriptor], // Include original photo
+            initialImages: [originalImage],
           },
           (progress) => {
             console.log("[UnknownPersonHandler] Capture progress:", progress);
-            setCaptureProgress(progress);
+            // Add 1 to progress to account for original photo
+            setCaptureProgress({
+              current: progress.current + 1,
+              total: 8,
+              status: progress.status,
+              message: progress.message,
+            });
           },
         );
 
         if (result.success) {
-          // Success! Remove from pending unknowns and queue
-          await removePendingUnknown(unknownId);
-          removeFromQueue(unknownId);
-
+          // Additional photos captured successfully
+          // Note: result.capturedCount includes the original photo we already saved
+          const totalPhotos = result.capturedCount;
+          
           // Refresh database stats
           const stats = await getDatabaseStats();
           onStatsUpdate(stats);
 
-          // Refresh notification queue
-          onRefreshQueue();
-
-          // Show different messages for new vs updated people
-          if (result.wasUpdated) {
-            toast.success(`Updated ${name} with new face samples!`, {
-              description: `Added ${result.capturedCount} more samples to improve recognition`,
-            });
-          } else {
-            toast.success(`Added ${name} to recognized people!`, {
-              description: `Captured ${result.capturedCount} face samples`,
-            });
-          }
+          // Show success message with actual photo count
+          toast.success(`${totalPhotos} ${totalPhotos === 1 ? 'photo' : 'photos'} of ${name} added to database!`, {
+            description: totalPhotos < 8 
+              ? `Captured ${totalPhotos} photos (target was 8)`
+              : `Successfully captured all 8 photos`,
+          });
         } else {
-          toast.error("Failed to capture face samples", {
-            description: result.error ?? "Please try again",
+          // Even if additional capture failed, we still have the first photo saved
+          toast.info(`1 photo of ${name} added to database`, {
+            description: "Could not capture additional photos, but initial photo is saved",
           });
         }
       } catch (error) {

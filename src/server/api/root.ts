@@ -2,6 +2,7 @@ import { postRouter } from "~/server/api/routers/post";
 import { todoRouter } from "~/server/api/routers/todo";
 import { userRouter } from "~/server/api/routers/user";
 import { telegramRouter } from "~/server/api/routers/telegram";
+import { meetingRouter } from "~/server/api/routers/meeting";
 import { createCallerFactory, createTRPCRouter } from "~/server/api/trpc";
 
 /**
@@ -14,6 +15,7 @@ export const appRouter = createTRPCRouter({
   todo: todoRouter,
   user: userRouter,
   telegram: telegramRouter,
+  meeting: meetingRouter,
 });
 
 // export type definition of API

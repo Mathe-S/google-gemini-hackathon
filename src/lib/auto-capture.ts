@@ -50,6 +50,8 @@ export async function capturePersonSamples(
     enablePreprocessing?: boolean;
     targetDescriptor?: Float32Array; // Optional: only capture faces matching this descriptor
     matchThreshold?: number; // Threshold for matching target descriptor
+    initialDescriptors?: Float32Array[]; // Optional: start with these descriptors
+    initialImages?: string[]; // Optional: start with these images
   } = {},
   onProgress?: (progress: CaptureProgress) => void,
 ): Promise<CaptureResult> {
@@ -61,10 +63,12 @@ export async function capturePersonSamples(
     enablePreprocessing = true,
     targetDescriptor,
     matchThreshold = 0.4,
+    initialDescriptors = [],
+    initialImages = [],
   } = options;
 
-  const capturedDescriptors: Float32Array[] = [];
-  const capturedImages: string[] = [];
+  const capturedDescriptors: Float32Array[] = [...initialDescriptors];
+  const capturedImages: string[] = [...initialImages];
   let consecutiveFailures = 0;
   const MAX_CONSECUTIVE_FAILURES = 3;
 
@@ -307,6 +311,40 @@ export async function capturePersonSamples(
     };
   } catch (error) {
     console.error("[Auto-Capture] Error during capture:", error);
+    
+    // If we captured at least 1 sample, try to save it instead of failing completely
+    if (capturedDescriptors.length > 0) {
+      console.log(
+        `[Auto-Capture] Partial capture: saving ${capturedDescriptors.length} samples (target was ${captureCount})`,
+      );
+      
+      try {
+        const result = await addOrUpdatePerson(
+          personName,
+          capturedDescriptors,
+          capturedImages,
+        );
+        
+        reportProgress(capturedDescriptors.length, "completed", `Saved ${capturedDescriptors.length} samples`);
+        
+        return {
+          success: true,
+          personId: result.person.id,
+          capturedCount: capturedDescriptors.length,
+          wasUpdated: !result.isNew,
+        };
+      } catch (saveError) {
+        console.error("[Auto-Capture] Failed to save partial capture:", saveError);
+        reportProgress(capturedDescriptors.length, "failed", "Failed to save samples");
+        
+        return {
+          success: false,
+          error: saveError instanceof Error ? saveError.message : "Failed to save samples",
+          capturedCount: capturedDescriptors.length,
+        };
+      }
+    }
+    
     reportProgress(capturedDescriptors.length, "failed", "Capture failed");
 
     return {

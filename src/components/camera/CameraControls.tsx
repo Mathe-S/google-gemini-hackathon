@@ -19,31 +19,21 @@ export function CameraControls({
 }: CameraControlsProps) {
   return (
     <div className="flex gap-4">
-      {!isCameraActive ? (
+      <Button
+        onClick={isCameraActive ? onStopCamera : onStartCamera}
+        className="flex-1 bg-white text-black hover:bg-gray-100"
+        disabled={!isCameraActive && !modelsLoaded}
+      >
+        {isCameraActive ? "Stop Camera" : "Start Camera"}
+      </Button>
+      {isCameraActive && (
         <Button
-          onClick={onStartCamera}
-          className="flex-1"
-          disabled={!modelsLoaded}
+          onClick={onToggleOverlay}
+          variant="outline"
+          className="flex-1 border-white text-white hover:bg-white/10"
         >
-          Start Camera
+          {showOverlay ? "Hide Overlay" : "Show Overlay"}
         </Button>
-      ) : (
-        <>
-          <Button
-            onClick={onStopCamera}
-            variant="destructive"
-            className="flex-1"
-          >
-            Stop Camera
-          </Button>
-          <Button
-            onClick={onToggleOverlay}
-            variant="outline"
-            className="flex-1"
-          >
-            {showOverlay ? "Hide Overlay" : "Show Overlay"}
-          </Button>
-        </>
       )}
     </div>
   );

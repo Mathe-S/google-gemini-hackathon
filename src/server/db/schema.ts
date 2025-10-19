@@ -99,3 +99,28 @@ export const notes = createTable(
     index("note_type_idx").on(t.noteType),
   ],
 );
+
+export const meetingSummaries = createTable(
+  "meeting_summary",
+  (d) => ({
+    id: d.integer().primaryKey().generatedByDefaultAsIdentity(),
+    meetingId: d.varchar({ length: 256 }).notNull(), // Unique meeting/call identifier
+    userId: d.varchar({ length: 256 }), // Clerk user ID
+    summaryText: d.text().notNull(),
+    importantPeopleInfo: d.jsonb(), // JSON array of people mentioned and their context
+    actionItems: d.jsonb(), // JSON array of action items extracted
+    keyTopics: d.jsonb(), // JSON array of key discussion topics
+    participants: d.jsonb(), // JSON array of participant IDs/names
+    duration: d.integer(), // Meeting duration in seconds
+    createdAt: d
+      .timestamp({ withTimezone: true })
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
+  }),
+  (t) => [
+    index("meeting_summary_meeting_id_idx").on(t.meetingId),
+    index("meeting_summary_user_id_idx").on(t.userId),
+    index("meeting_summary_created_at_idx").on(t.createdAt),
+  ],
+);

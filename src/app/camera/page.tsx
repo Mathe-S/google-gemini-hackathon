@@ -15,8 +15,14 @@ import {
   resetSettings,
   type RecognitionSettings,
 } from "~/lib/settings";
-import { AgentRecommender } from "~/components/AgentRecommender";
 import { useMeetingAssistant } from "~/hooks/useMeetingAssistant";
+import { TranscriptPanel, type TranscriptMessage } from "~/components/camera/TranscriptPanel";
+import { AgentRecommendationsPanel, type Agent } from "~/components/camera/AgentRecommendationsPanel";
+import { NewPeoplePanel } from "~/components/camera/NewPeoplePanel";
+import { useTranscriptSync } from "~/hooks/useTranscriptSync";
+import { useTranscriptSummarization } from "~/hooks/useTranscriptSummarization";
+import { useAgentRecommendations } from "~/hooks/useAgentRecommendations";
+import { Mic, MicOff } from "lucide-react";
 import { CameraHeader } from "~/components/camera/CameraHeader";
 import { P2PConnectionCard } from "~/components/camera/P2PConnectionCard";
 import { VideoDisplay } from "~/components/camera/VideoDisplay";
@@ -34,6 +40,7 @@ export default function CameraPage() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const remoteCanvasRef = useRef<HTMLCanvasElement>(null);
+  const remoteAudioRef = useRef<HTMLAudioElement>(null);
 
   // Models and database state
   const [isModelsLoading, setIsModelsLoading] = useState(false);
@@ -57,6 +64,23 @@ export default function CameraPage() {
   // Optional features
   const [showTranscript, setShowTranscript] = useState(true);
   const [showAgentRecommender, setShowAgentRecommender] = useState(true);
+
+  // Panel states
+  const [isTranscriptMinimized, setIsTranscriptMinimized] = useState(false);
+  const [isAgentsMinimized, setIsAgentsMinimized] = useState(false);
+  const [isNewPeopleMinimized, setIsNewPeopleMinimized] = useState(false);
+
+  // Transcript and audio state
+  const [transcriptMessages, setTranscriptMessages] = useState<TranscriptMessage[]>([]);
+  const [isMuted, setIsMuted] = useState(false);
+  const [callStartTime, setCallStartTime] = useState<number | null>(null);
+  const [meetingId, setMeetingId] = useState<string>("");
+  const processedTranscriptIds = useRef(new Set<string>());
+  const lastTranscriptLength = useRef(0);
+  
+  // Track which person is being captured and which have been processed
+  const [capturingPersonId, setCapturingPersonId] = useState<string | null>(null);
+  const processedPeopleIds = useRef(new Set<string>());
 
   // Notification system
   const [notificationRefreshTrigger, setNotificationRefreshTrigger] =
@@ -87,6 +111,7 @@ export default function CameraPage() {
   const peerConnection = usePeerConnection({
     stream: camera.stream,
     remoteVideoRef,
+    remoteAudioRef,
   });
 
   const remoteFaceDetection = useRemoteFaceDetection({
@@ -118,6 +143,42 @@ export default function CameraPage() {
   } = useMeetingAssistant();
 
   const fullTranscript = transcriptHistory.join(" ") + " " + liveTranscript;
+
+  // Transcript sync with PeerJS data channel
+  const transcriptSync = useTranscriptSync({
+    myPeerId: peerConnection.myPeerId,
+    remotePeerId: peerConnection.remotePeerId,
+    isInCall: peerConnection.isInCall,
+    peer: peerConnection.peer,
+    onReceiveTranscript: (message) => {
+      // Add received transcript to panel (with deduplication)
+      const messageId = `${message.userId}_${message.timestamp}_${message.text.substring(0, 20)}`;
+      if (!processedTranscriptIds.current.has(messageId)) {
+        processedTranscriptIds.current.add(messageId);
+        setTranscriptMessages((prev) => [...prev, message]);
+      }
+    },
+  });
+
+  // Transcript summarization
+  const { summarizeTranscript, isSaving } = useTranscriptSummarization();
+
+  // Agent recommendations (replaces overlay AgentRecommender component)
+  const { agents: recommendedAgents } = useAgentRecommendations({
+    transcript: fullTranscript,
+  });
+
+  // Handle mute toggle
+  const toggleMute = () => {
+    if (camera.stream) {
+      const audioTrack = camera.stream.getAudioTracks()[0];
+      if (audioTrack) {
+        audioTrack.enabled = !audioTrack.enabled;
+        setIsMuted(!audioTrack.enabled);
+        toast.info(audioTrack.enabled ? "Microphone unmuted" : "Microphone muted");
+      }
+    }
+  };
 
   // Initialize database and load models on mount
   useEffect(() => {
@@ -239,6 +300,93 @@ export default function CameraPage() {
     }
   }, [dbStats.pendingUnknownsCount]);
 
+  // Sync local transcript to panel and remote peer (FIXED: Deduplication)
+  useEffect(() => {
+    // Only process when new transcripts are added
+    if (transcriptHistory.length > lastTranscriptLength.current) {
+      const newTranscripts = transcriptHistory.slice(lastTranscriptLength.current);
+      lastTranscriptLength.current = transcriptHistory.length;
+      
+      newTranscripts.forEach((text) => {
+        // Create unique ID for deduplication
+        const messageId = `${peerConnection.myPeerId}_${Date.now()}_${text.substring(0, 20)}`;
+        
+        // Skip if already processed
+        if (processedTranscriptIds.current.has(messageId)) {
+          return;
+        }
+        processedTranscriptIds.current.add(messageId);
+        
+        const message: TranscriptMessage = {
+          userId: peerConnection.myPeerId,
+          text,
+          timestamp: Date.now(),
+          isLocal: true,
+          isFinal: true,
+        };
+        setTranscriptMessages((prev) => [...prev, message]);
+        
+        // Send to remote peer if in call
+        if (peerConnection.isInCall) {
+          transcriptSync.sendTranscript(text, true);
+        }
+      });
+    }
+  }, [transcriptHistory, peerConnection.myPeerId, peerConnection.isInCall, transcriptSync]);
+
+  // Update live transcript (non-final) - Don't add to panel, only send to remote
+  useEffect(() => {
+    if (liveTranscript && peerConnection.isInCall) {
+      transcriptSync.sendTranscript(liveTranscript, false);
+    }
+  }, [liveTranscript, peerConnection.isInCall, transcriptSync]);
+
+  // Track call start/end for summarization
+  useEffect(() => {
+    if (peerConnection.isInCall && !callStartTime) {
+      // Call started
+      const startTime = Date.now();
+      setCallStartTime(startTime);
+      const newMeetingId = `meeting_${peerConnection.myPeerId}_${peerConnection.remotePeerId}_${startTime}`;
+      setMeetingId(newMeetingId);
+      console.log("[Meeting] Call started:", newMeetingId);
+    } else if (!peerConnection.isInCall && callStartTime) {
+      // Call ended - trigger summarization
+      const duration = Math.floor((Date.now() - callStartTime) / 1000);
+      console.log("[Meeting] Call ended, duration:", duration, "seconds");
+
+      // Get full transcript
+      const fullTranscriptText = transcriptMessages
+        .map((msg) => `${msg.isLocal ? "You" : "Other"}: ${msg.text}`)
+        .join("\n");
+
+      if (fullTranscriptText.length > 50) {
+        console.log("[Meeting] Generating summary...");
+        void summarizeTranscript(
+          fullTranscriptText,
+          meetingId,
+          peerConnection.myPeerId,
+          [peerConnection.myPeerId, peerConnection.remotePeerId],
+          duration,
+        );
+      } else {
+        console.log("[Meeting] Transcript too short for summarization");
+      }
+
+      // Reset state
+      setCallStartTime(null);
+      setMeetingId("");
+    }
+  }, [
+    peerConnection.isInCall,
+    callStartTime,
+    peerConnection.myPeerId,
+    peerConnection.remotePeerId,
+    transcriptMessages,
+    meetingId,
+    summarizeTranscript,
+  ]);
+
   // Handle settings changes
   const handleSettingsChange = (newSettings: RecognitionSettings) => {
     setSettings(newSettings);
@@ -287,27 +435,40 @@ export default function CameraPage() {
   );
 
   return (
-    <div className="container mx-auto p-8">
-      <div className="flex flex-col items-center gap-6">
-        <CameraHeader
-          dbStats={dbStats}
-          onSettingsClick={() => setShowSettings(true)}
-        />
+    <div className="flex h-screen flex-col overflow-hidden bg-gray-50">
+      {/* Header */}
+      <div className="border-b border-gray-200 bg-white p-4">
+        <div className="mx-auto flex max-w-7xl items-center justify-between">
+          <CameraHeader
+            dbStats={dbStats}
+            onSettingsClick={() => setShowSettings(true)}
+          />
+        </div>
+      </div>
 
-        <P2PConnectionCard
-          myPeerId={peerConnection.myPeerId}
-          peerConnectionState={peerConnection.peerConnectionState}
-          isInCall={peerConnection.isInCall}
-          remotePeerId={peerConnection.remotePeerId}
-          onRemotePeerIdChange={peerConnection.setRemotePeerId}
-          onCopyPeerId={peerConnection.copyPeerId}
-          onShareLink={peerConnection.shareLink}
-          onCallPeer={() => void peerConnection.callPeer()}
-          onEndCall={peerConnection.endCall}
-          isCameraActive={camera.isCameraActive}
-        />
+      {/* Connection Card */}
+      <div className="border-b border-gray-200 bg-white p-4">
+        <div className="mx-auto max-w-7xl">
+          <P2PConnectionCard
+            myPeerId={peerConnection.myPeerId}
+            peerConnectionState={peerConnection.peerConnectionState}
+            isInCall={peerConnection.isInCall}
+            remotePeerId={peerConnection.remotePeerId}
+            onRemotePeerIdChange={peerConnection.setRemotePeerId}
+            onCopyPeerId={peerConnection.copyPeerId}
+            onShareLink={peerConnection.shareLink}
+            onCallPeer={() => void peerConnection.callPeer()}
+            onEndCall={peerConnection.endCall}
+            isCameraActive={camera.isCameraActive}
+          />
+        </div>
+      </div>
 
-        <Card className="w-full max-w-4xl p-6">
+      {/* Main Content Area */}
+      <div className="flex flex-1 overflow-hidden">
+        {/* Left Side - Video Area (70%) */}
+        <div className="flex flex-1 flex-col overflow-y-auto p-4">
+          <Card className="flex-1 p-6">
           <div className="flex flex-col gap-4">
             {/* Loading indicator */}
             {isModelsLoading && (
@@ -405,30 +566,56 @@ export default function CameraPage() {
               onToggleOverlay={handleToggleOverlay}
             />
 
-            {/* Speech Recognition Controls */}
-            <SpeechControls
-              isListening={isListening}
-              isCameraActive={camera.isCameraActive}
-              speechStatus={speechStatus}
-              speechError={speechError}
-              liveTranscript={liveTranscript}
-              transcriptHistory={transcriptHistory}
-              onStartListening={startMeetingListening}
-              onStopListening={stopMeetingListening}
-              showTranscript={showTranscript}
-              onToggleTranscript={() => setShowTranscript(!showTranscript)}
-            />
+            {/* Speech Recognition Controls - REMOVED TRANSCRIPT DISPLAY */}
+            {camera.isCameraActive && (
+              <div className="flex gap-4">
+                {!isListening ? (
+                  <Button
+                    onClick={startMeetingListening}
+                    className="flex-1 bg-white text-black hover:bg-gray-100"
+                  >
+                    🎤 Start Listening
+                  </Button>
+                ) : (
+                  <Button
+                    onClick={stopMeetingListening}
+                    className="flex-1 bg-red-600 text-white hover:bg-red-700"
+                  >
+                    ⏹️ Stop Listening
+                  </Button>
+                )}
+              </div>
+            )}
+            
+            {/* Speech Error Display */}
+            {speechError && (
+              <div className="rounded-lg bg-red-100 p-3 text-sm text-red-800">
+                {speechError}
+              </div>
+            )}
 
-            {/* Agent Recommender Toggle */}
+            {/* Mute Button */}
             {camera.isCameraActive && (
               <Button
-                onClick={() => setShowAgentRecommender(!showAgentRecommender)}
+                onClick={toggleMute}
                 variant="outline"
-                className="border-emerald-500 text-emerald-400 hover:bg-emerald-500/10"
+                className={`flex items-center gap-2 ${
+                  isMuted
+                    ? "border-red-500 text-red-400 hover:bg-red-500/10"
+                    : "border-blue-500 text-blue-400 hover:bg-blue-500/10"
+                }`}
               >
-                {showAgentRecommender
-                  ? "🤖 Hide Agent Recommender"
-                  : "🤖 Show Agent Recommender"}
+                {isMuted ? (
+                  <>
+                    <MicOff className="h-4 w-4" />
+                    Unmute
+                  </>
+                ) : (
+                  <>
+                    <Mic className="h-4 w-4" />
+                    Mute
+                  </>
+                )}
               </Button>
             )}
 
@@ -446,65 +633,100 @@ export default function CameraPage() {
             />
           </div>
         </Card>
+        </div>
 
-        <div className="max-w-2xl text-center text-sm text-gray-600">
-          <p>
-            This page uses real-time face recognition and speech-to-text. The
-            system will detect faces, recognize known people, track unknown
-            faces for later identification, and transcribe audio. Agent
-            recommendations will appear when specialized help is detected in the
-            conversation.
-          </p>
-          {!modelsLoaded && !isModelsLoading && (
-            <p className="mt-2 text-red-600">
-              Note: Make sure to run the download-models.sh script to download
-              required model files.
-            </p>
-          )}
+        {/* Right Sidebar - Panels (30%) - Dynamic sizing based on minimize state */}
+        <div className="flex w-96 flex-col border-l border-gray-200 bg-white">
+          {/* Transcript Panel - Expands when minimized */}
+          <div className={isTranscriptMinimized ? "h-auto" : "flex-1 overflow-y-auto"}>
+            <TranscriptPanel
+              messages={transcriptMessages}
+              isMinimized={isTranscriptMinimized}
+              onToggleMinimize={() => setIsTranscriptMinimized(!isTranscriptMinimized)}
+              localUserId="You"
+              remoteUserId={peerConnection.remotePeerId || "Other"}
+            />
+          </div>
+
+          {/* Agent Recommendations Panel - Expands when others minimized */}
+          <div className={isAgentsMinimized ? "h-auto border-t border-gray-200" : "flex-1 overflow-y-auto border-t border-gray-200"}>
+            <AgentRecommendationsPanel
+              isMinimized={isAgentsMinimized}
+              onToggleMinimize={() => setIsAgentsMinimized(!isAgentsMinimized)}
+              userId={peerConnection.myPeerId}
+              agents={recommendedAgents}
+            />
+          </div>
+
+          {/* New People Detection Panel - Expands when others minimized */}
+          <div className={isNewPeopleMinimized ? "h-auto border-t border-gray-200" : "flex-1 overflow-y-auto border-t border-gray-200"}>
+            <NewPeoplePanel
+              isMinimized={isNewPeopleMinimized}
+              onToggleMinimize={() => setIsNewPeopleMinimized(!isNewPeopleMinimized)}
+              videoRef={remoteVideoRef}
+              enabled={camera.isCameraActive}
+              detectedPeople={notificationQueue.queue
+                .filter(item => 
+                  item.unknown.id !== capturingPersonId && // Hide person being captured
+                  !processedPeopleIds.current.has(item.unknown.id) // Hide processed people
+                )
+                .map(item => ({
+                  id: item.unknown.id,
+                  timestamp: item.unknown.firstSeen,
+                  thumbnail: item.unknown.croppedImage,
+                  detectionCount: item.unknown.detectionCount,
+                  isCapturing: item.unknown.id === capturingPersonId,
+                  captureProgress: item.unknown.id === capturingPersonId && unknownPersonHandler.captureProgress
+                    ? { current: unknownPersonHandler.captureProgress.current, total: unknownPersonHandler.captureProgress.total }
+                    : undefined,
+                }))}
+              onNamePerson={async (personId, name) => {
+                // Find the notification for this person
+                const notification = notificationQueue.queue.find(
+                  item => item.unknown.id === personId
+                );
+                if (notification) {
+                  // Mark as processed immediately to hide from panel
+                  processedPeopleIds.current.add(personId);
+                  setCapturingPersonId(personId);
+                  
+                  // Use the existing handler to submit the name
+                  await unknownPersonHandler.handleSubmitName(
+                    name,
+                    notification,
+                    notificationQueue.removeFromQueue,
+                  );
+                  
+                  // Clear capturing state (but keep in processedPeopleIds)
+                  setCapturingPersonId(null);
+                }
+              }}
+              onDismissPerson={(personId) => {
+                // Find the notification for this person
+                const notification = notificationQueue.queue.find(
+                  item => item.unknown.id === personId
+                );
+                if (notification) {
+                  // Mark as processed immediately to hide from panel
+                  processedPeopleIds.current.add(personId);
+                  
+                  // Use the existing handler to dismiss
+                  unknownPersonHandler.handleDismissNotification(
+                    notification,
+                    notificationQueue.removeFromQueue,
+                  );
+                }
+              }}
+            />
+          </div>
         </div>
       </div>
 
-      {/* Unknown Person Notification */}
-      {camera.isCameraActive && notificationQueue.currentNotification && (
-        <UnknownPersonNotification
-          unknownId={notificationQueue.currentNotification.unknown.id}
-          croppedImage={
-            notificationQueue.currentNotification.unknown.croppedImage
-          }
-          detectionCount={
-            notificationQueue.currentNotification.unknown.detectionCount
-          }
-          onSubmit={(name) =>
-            unknownPersonHandler.handleSubmitName(
-              name,
-              notificationQueue.currentNotification,
-              notificationQueue.removeFromQueue,
-            )
-          }
-          onDismiss={() =>
-            unknownPersonHandler.handleDismissNotification(
-              notificationQueue.currentNotification,
-              notificationQueue.removeFromQueue,
-            )
-          }
-          onDismissAll={() =>
-            unknownPersonHandler.handleDismissAll(
-              notificationQueue.queue,
-              notificationQueue.removeFromQueue,
-            )
-          }
-          queueLength={notificationQueue.queueLength}
-          isCapturing={unknownPersonHandler.isCapturing}
-          captureProgress={
-            unknownPersonHandler.captureProgress
-              ? {
-                  current: unknownPersonHandler.captureProgress.current,
-                  total: unknownPersonHandler.captureProgress.total,
-                }
-              : undefined
-          }
-        />
-      )}
+      {/* Hidden audio element for remote audio */}
+      <audio ref={remoteAudioRef} autoPlay playsInline />
+
+      {/* Unknown Person Notification - DISABLED: Using NewPeoplePanel in sidebar instead */}
+      {/* New people detections now appear in the right sidebar "New People Detected" panel */}
 
       {/* Settings Panel */}
       {showSettings && (
@@ -516,8 +738,8 @@ export default function CameraPage() {
         />
       )}
 
-      {/* Agent Recommender */}
-      <AgentRecommender transcript={fullTranscript} />
+      {/* Agent Recommender - REMOVED: Now using AgentRecommendationsPanel in sidebar */}
+      {/* Data is passed via recommendedAgents state */}
     </div>
   );
 }
