@@ -1,159 +1,61 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { toast } from "sonner";
+import { getAllPeople, clearAllData, type Person } from "~/lib/face-database";
 import { PersonCard } from "~/components/person-card";
-import { AlertCircle, ArrowLeft, Users, Trash2, Database } from "lucide-react";
-import { api } from "~/trpc/react";
-import {
-  mergeLocalAndServerPeople,
-  hasLocalData,
-  getLocalPeopleOnly,
-  type MergedPerson,
-} from "~/lib/person-data-merger";
+import { AlertCircle, ArrowLeft, Users, Trash2 } from "lucide-react";
 
 export default function ManagePage() {
+  const [people, setPeople] = useState<Person[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
-  const [mergedPeople, setMergedPeople] = useState<MergedPerson[]>([]);
-  const [hasLocal, setHasLocal] = useState(false);
-  const [isMerging, setIsMerging] = useState(false);
-  const [localOnlyCount, setLocalOnlyCount] = useState(0);
-  const [isMigrating, setIsMigrating] = useState(false);
 
-  // tRPC queries and mutations
-  const {
-    data: serverPeople = [],
-    isLoading: isLoadingServer,
-    refetch,
-  } = api.person.getAll.useQuery();
+  // Load people from database
+  const loadPeople = async () => {
+    try {
+      setIsLoading(true);
+      const allPeople = await getAllPeople();
+      setPeople(allPeople);
+    } catch (error) {
+      console.error("[Manage] Error loading people:", error);
+      toast.error("Failed to load people");
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
-  const clearAllMutation = api.person.clearAll.useMutation({
-    onSuccess: () => {
-      toast.success("All data cleared successfully");
-      setShowClearConfirm(false);
-      void refetch();
-    },
-    onError: (error) => {
-      console.error("[Manage] Error clearing data:", error);
-      toast.error("Failed to clear data");
-    },
-  });
-
-  const createPersonMutation = api.person.create.useMutation({
-    onSuccess: () => {
-      void refetch();
-    },
-  });
-
-  // Merge local and server data whenever server data changes
-  // Use JSON.stringify to detect actual data changes, not reference changes
-  const serverPeopleJson = JSON.stringify(serverPeople);
-
+  // Initial load
   useEffect(() => {
-    const mergePeople = async () => {
-      setIsMerging(true);
-      try {
-        const parsed = JSON.parse(serverPeopleJson) as typeof serverPeople;
-        const merged = await mergeLocalAndServerPeople(parsed);
-        setMergedPeople(merged);
-
-        // Check if local data exists
-        const hasLocalCheck = await hasLocalData();
-        setHasLocal(hasLocalCheck);
-
-        // Check for people that only exist locally
-        const localPeople = await getLocalPeopleOnly();
-        const serverNames = new Set(
-          parsed.map((p) => p.name.toLowerCase().trim()),
-        );
-        const localOnly = localPeople.filter(
-          (p) => !serverNames.has(p.name.toLowerCase().trim()),
-        );
-        setLocalOnlyCount(localOnly.length);
-      } catch (error) {
-        console.error("[Manage] Error merging data:", error);
-        setMergedPeople(
-          serverPeople.map((p) => ({ ...p, hasLocalData: false })),
-        );
-      } finally {
-        setIsMerging(false);
-      }
-    };
-
-    void mergePeople();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [serverPeopleJson]); // Only re-run when actual data changes
-
-  const isLoading = isLoadingServer || isMerging;
+    void loadPeople();
+  }, []);
 
   // Handle clearing all data
-  const handleClearAll = () => {
-    clearAllMutation.mutate();
+  const handleClearAll = async () => {
+    try {
+      await clearAllData();
+      setPeople([]);
+      setShowClearConfirm(false);
+      toast.success("All data cleared successfully");
+    } catch (error) {
+      console.error("[Manage] Error clearing data:", error);
+      toast.error("Failed to clear data");
+    }
   };
 
   // Handle person deleted
-  const handlePersonDeleted = () => {
-    void refetch();
+  const handlePersonDeleted = (personId: string) => {
+    setPeople((prev) => prev.filter((p) => p.id !== personId));
   };
 
   // Handle person updated
-  const handlePersonUpdated = () => {
-    void refetch();
-  };
-
-  // Handle migration of local data to server
-  const handleMigrateLocal = async () => {
-    setIsMigrating(true);
-    try {
-      const localPeople = await getLocalPeopleOnly();
-      const serverNames = new Set(
-        serverPeople.map((p) => p.name.toLowerCase().trim()),
-      );
-
-      // Filter to only people that don't exist on server
-      const peopleToMigrate = localPeople.filter(
-        (p) => !serverNames.has(p.name.toLowerCase().trim()),
-      );
-
-      if (peopleToMigrate.length === 0) {
-        toast.info("All local people already exist on server");
-        setIsMigrating(false);
-        return;
-      }
-
-      // Migrate each person
-      let migratedCount = 0;
-      for (const person of peopleToMigrate) {
-        try {
-          await createPersonMutation.mutateAsync({
-            id: person.id,
-            name: person.name,
-            faceDescriptors: person.faceDescriptors,
-            email: person.email,
-            phone: person.phone,
-            role: person.role,
-            company: person.company,
-            notes: person.notes,
-          });
-          migratedCount++;
-        } catch (error) {
-          console.error(`Failed to migrate ${person.name}:`, error);
-        }
-      }
-
-      toast.success(
-        `Successfully migrated ${migratedCount} ${migratedCount === 1 ? "person" : "people"} to server`,
-      );
-      void refetch();
-    } catch (error) {
-      console.error("[Manage] Error migrating data:", error);
-      toast.error("Failed to migrate local data");
-    } finally {
-      setIsMigrating(false);
-    }
+  const handlePersonUpdated = (updatedPerson: Person) => {
+    setPeople((prev) =>
+      prev.map((p) => (p.id === updatedPerson.id ? updatedPerson : p)),
+    );
   };
 
   return (
@@ -177,60 +79,18 @@ export default function ManagePage() {
           </div>
         </div>
 
-        {/* Migration Banner */}
-        {localOnlyCount > 0 && (
-          <Card className="border-blue-500 bg-blue-50 p-4 dark:bg-blue-950">
-            <div className="flex items-start gap-3">
-              <Database className="mt-0.5 h-5 w-5 text-blue-600 dark:text-blue-400" />
-              <div className="flex-1">
-                <h3 className="font-semibold text-blue-900 dark:text-blue-100">
-                  Local Data Found
-                </h3>
-                <p className="mt-1 mb-3 text-sm text-blue-800 dark:text-blue-200">
-                  You have {localOnlyCount}{" "}
-                  {localOnlyCount === 1 ? "person" : "people"} stored locally
-                  that {localOnlyCount === 1 ? "hasn't" : "haven't"} been synced
-                  to the server yet. Migrate now to access{" "}
-                  {localOnlyCount === 1 ? "them" : "them"} from any device.
-                </p>
-                <Button
-                  variant="default"
-                  size="sm"
-                  onClick={handleMigrateLocal}
-                  disabled={isMigrating}
-                >
-                  <Database className="mr-2 h-4 w-4" />
-                  {isMigrating ? "Migrating..." : "Migrate to Server"}
-                </Button>
-              </div>
-            </div>
-          </Card>
-        )}
-
         {/* Stats Bar */}
         <Card className="p-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-2">
-                <Users className="h-5 w-5 text-blue-500" />
-                <span className="font-medium">
-                  Total People:{" "}
-                  <span className="text-blue-600">{mergedPeople.length}</span>
-                </span>
-              </div>
-
-              {hasLocal && (
-                <div className="flex items-center gap-2 text-sm text-gray-600">
-                  <Database className="h-4 w-4 text-green-500" />
-                  <span>
-                    {mergedPeople.filter((p) => p.hasLocalData).length} with
-                    local images
-                  </span>
-                </div>
-              )}
+            <div className="flex items-center gap-2">
+              <Users className="h-5 w-5 text-blue-500" />
+              <span className="font-medium">
+                Total People:{" "}
+                <span className="text-blue-600">{people.length}</span>
+              </span>
             </div>
 
-            {mergedPeople.length > 0 && (
+            {people.length > 0 && (
               <Button
                 variant="destructive"
                 size="sm"
@@ -253,9 +113,8 @@ export default function ManagePage() {
                   Clear All Data?
                 </h3>
                 <p className="mt-1 mb-3 text-sm text-red-800 dark:text-red-200">
-                  This will permanently delete all {mergedPeople.length}{" "}
-                  recognized people and their face data. This action cannot be
-                  undone.
+                  This will permanently delete all {people.length} recognized
+                  people and their face data. This action cannot be undone.
                 </p>
                 <div className="flex gap-2">
                   <Button
@@ -292,7 +151,7 @@ export default function ManagePage() {
       )}
 
       {/* Empty State */}
-      {!isLoading && mergedPeople.length === 0 && (
+      {!isLoading && people.length === 0 && (
         <Card className="p-12">
           <div className="text-center">
             <Users className="mx-auto mb-4 h-16 w-16 text-gray-400" />
@@ -311,9 +170,9 @@ export default function ManagePage() {
       )}
 
       {/* People Grid */}
-      {!isLoading && mergedPeople.length > 0 && (
+      {!isLoading && people.length > 0 && (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {mergedPeople.map((person) => (
+          {people.map((person) => (
             <PersonCard
               key={person.id}
               person={person}

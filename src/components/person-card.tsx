@@ -7,7 +7,7 @@ import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Textarea } from "~/components/ui/textarea";
 import { toast } from "sonner";
-import { api } from "~/trpc/react";
+import { deletePerson, updatePerson, type Person } from "~/lib/face-database";
 import {
   Pencil,
   Trash2,
@@ -25,56 +25,17 @@ import {
   User,
 } from "lucide-react";
 
-// Type for person from database (with optional local data)
-export interface Person {
-  id: string;
-  name: string;
-  faceDescriptors: unknown; // Will be number[][] from JSONB
-  dateAdded: Date;
-  lastSeen: Date | null;
-  email: string | null;
-  phone: string | null;
-  role: string | null;
-  company: string | null;
-  notes: string | null;
-  referenceImages?: string[]; // From local IndexedDB if available
-  hasLocalData?: boolean;
-}
-
 interface PersonCardProps {
   person: Person;
-  onDeleted: () => void;
-  onUpdated: () => void;
+  onDeleted: (personId: string) => void;
+  onUpdated: (person: Person) => void;
 }
 
 export function PersonCard({ person, onDeleted, onUpdated }: PersonCardProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-
-  // tRPC mutations
-  const updateMutation = api.person.update.useMutation({
-    onSuccess: () => {
-      toast.success(`Updated ${editData.name}`);
-      setIsEditing(false);
-      onUpdated();
-    },
-    onError: (error) => {
-      console.error("[PersonCard] Error updating person:", error);
-      toast.error("Failed to update information");
-    },
-  });
-
-  const deleteMutation = api.person.delete.useMutation({
-    onSuccess: () => {
-      toast.success(`Deleted ${person.name}`);
-      onDeleted();
-    },
-    onError: (error) => {
-      console.error("[PersonCard] Error deleting person:", error);
-      toast.error("Failed to delete person");
-    },
-  });
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Edit form state
   const [editData, setEditData] = useState({
@@ -87,8 +48,8 @@ export function PersonCard({ person, onDeleted, onUpdated }: PersonCardProps) {
   });
 
   // Format date
-  const formatDate = (date: Date) => {
-    return new Date(date).toLocaleDateString("en-US", {
+  const formatDate = (timestamp: number) => {
+    return new Date(timestamp).toLocaleDateString("en-US", {
       month: "short",
       day: "numeric",
       year: "numeric",
@@ -98,7 +59,7 @@ export function PersonCard({ person, onDeleted, onUpdated }: PersonCardProps) {
   };
 
   // Handle edit save
-  const handleSaveEdit = () => {
+  const handleSaveEdit = async () => {
     const trimmedName = editData.name.trim();
 
     if (!trimmedName) {
@@ -106,20 +67,47 @@ export function PersonCard({ person, onDeleted, onUpdated }: PersonCardProps) {
       return;
     }
 
-    updateMutation.mutate({
-      id: person.id,
-      name: trimmedName,
-      email: editData.email.trim() || undefined,
-      phone: editData.phone.trim() || undefined,
-      role: editData.role.trim() || undefined,
-      company: editData.company.trim() || undefined,
-      notes: editData.notes.trim() || undefined,
-    });
+    try {
+      await updatePerson(person.id, {
+        name: trimmedName,
+        email: editData.email.trim() || undefined,
+        phone: editData.phone.trim() || undefined,
+        role: editData.role.trim() || undefined,
+        company: editData.company.trim() || undefined,
+        notes: editData.notes.trim() || undefined,
+      });
+
+      const updatedPerson: Person = {
+        ...person,
+        name: trimmedName,
+        email: editData.email.trim() || undefined,
+        phone: editData.phone.trim() || undefined,
+        role: editData.role.trim() || undefined,
+        company: editData.company.trim() || undefined,
+        notes: editData.notes.trim() || undefined,
+      };
+      onUpdated(updatedPerson);
+
+      setIsEditing(false);
+      toast.success(`Updated ${trimmedName}`);
+    } catch (error) {
+      console.error("[PersonCard] Error updating person:", error);
+      toast.error("Failed to update information");
+    }
   };
 
   // Handle delete
-  const handleDelete = () => {
-    deleteMutation.mutate({ id: person.id });
+  const handleDelete = async () => {
+    try {
+      setIsDeleting(true);
+      await deletePerson(person.id);
+      onDeleted(person.id);
+      toast.success(`Deleted ${person.name}`);
+    } catch (error) {
+      console.error("[PersonCard] Error deleting person:", error);
+      toast.error("Failed to delete person");
+      setIsDeleting(false);
+    }
   };
 
   // Cancel edit
@@ -135,12 +123,8 @@ export function PersonCard({ person, onDeleted, onUpdated }: PersonCardProps) {
     setIsEditing(false);
   };
 
-  // Get face descriptor count
-  const faceDescriptorCount = Array.isArray(
-    person.faceDescriptors as number[][],
-  )
-    ? (person.faceDescriptors as number[][]).length
-    : 0;
+  // Get primary image (first reference image)
+  const primaryImage = person.referenceImages[0];
 
   // Check if person has any additional info
   const hasAdditionalInfo =
@@ -150,16 +134,10 @@ export function PersonCard({ person, onDeleted, onUpdated }: PersonCardProps) {
     (person.company ?? "") !== "" ||
     (person.notes ?? "") !== "";
 
-  // Get primary image (first reference image from local data)
-  const primaryImage =
-    person.referenceImages && person.referenceImages.length > 0
-      ? person.referenceImages[0]
-      : null;
-
   return (
     <Card className="overflow-hidden transition-shadow hover:shadow-lg">
       {/* Image Section with Gradient Overlay */}
-      <div className="relative aspect-square bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-gray-800 dark:to-gray-900">
+      <div className="relative aspect-square bg-gradient-to-br from-blue-50 to-indigo-50">
         {primaryImage ? (
           <div className="relative h-full w-full">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -178,9 +156,9 @@ export function PersonCard({ person, onDeleted, onUpdated }: PersonCardProps) {
         )}
 
         {/* Sample Count Badge */}
-        <div className="absolute top-3 right-3 flex items-center gap-2 rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-gray-700 shadow-md backdrop-blur-sm dark:bg-gray-800/90 dark:text-gray-200">
+        <div className="absolute top-3 right-3 flex items-center gap-2 rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-gray-700 shadow-md backdrop-blur-sm">
           <ImageIcon className="h-3 w-3" />
-          {faceDescriptorCount}
+          {person.faceDescriptors.length}
         </div>
 
         {/* Name Overlay */}
@@ -258,16 +236,16 @@ export function PersonCard({ person, onDeleted, onUpdated }: PersonCardProps) {
                     variant="destructive"
                     size="sm"
                     onClick={handleDelete}
-                    disabled={deleteMutation.isPending}
+                    disabled={isDeleting}
                     className="flex-1"
                   >
-                    {deleteMutation.isPending ? "Deleting..." : "Delete"}
+                    {isDeleting ? "Deleting..." : "Delete"}
                   </Button>
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => setShowDeleteConfirm(false)}
-                    disabled={deleteMutation.isPending}
+                    disabled={isDeleting}
                     className="flex-1"
                   >
                     Cancel
@@ -359,7 +337,8 @@ export function PersonCard({ person, onDeleted, onUpdated }: PersonCardProps) {
                 <div className="flex-1">
                   <p className="text-xs font-medium text-gray-500">Face Data</p>
                   <p className="text-sm text-gray-900">
-                    {faceDescriptorCount} descriptors
+                    {person.referenceImages.length} images,{" "}
+                    {person.faceDescriptors.length} descriptors
                   </p>
                 </div>
               </div>
@@ -469,20 +448,14 @@ export function PersonCard({ person, onDeleted, onUpdated }: PersonCardProps) {
             </div>
 
             <div className="flex gap-2">
-              <Button
-                size="sm"
-                onClick={handleSaveEdit}
-                className="flex-1"
-                disabled={updateMutation.isPending}
-              >
+              <Button size="sm" onClick={handleSaveEdit} className="flex-1">
                 <Check className="mr-2 h-3 w-3" />
-                {updateMutation.isPending ? "Saving..." : "Save Changes"}
+                Save Changes
               </Button>
               <Button
                 size="sm"
                 variant="outline"
                 onClick={handleCancelEdit}
-                disabled={updateMutation.isPending}
                 className="flex-1"
               >
                 <X className="mr-2 h-3 w-3" />

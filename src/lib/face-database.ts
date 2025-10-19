@@ -6,7 +6,7 @@
 import { openDB, type IDBPDatabase } from "idb";
 
 const DB_NAME = "FaceRecognitionDB";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 // Store names
 const PEOPLE_STORE = "people";
