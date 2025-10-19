@@ -176,11 +176,12 @@ export function CameraHeader({
                             <div className="font-medium text-gray-900">
                               {decision.description}
                             </div>
-                            {decision.madeBy && (
-                              <div className="mt-1 text-xs text-gray-600">
-                                Made by: {decision.madeBy}
-                              </div>
-                            )}
+                            {decision.participants &&
+                              decision.participants.length > 0 && (
+                                <div className="mt-1 text-xs text-gray-600">
+                                  Made by: {decision.participants.join(", ")}
+                                </div>
+                              )}
                           </div>
                         ))}
                       </div>
@@ -195,7 +196,7 @@ export function CameraHeader({
                         No action items or decisions detected yet.
                       </p>
                       <p className="mt-1 text-xs">
-                        They'll appear here as the meeting progresses.
+                        They&apos;ll appear here as the meeting progresses.
                       </p>
                     </div>
                   )}

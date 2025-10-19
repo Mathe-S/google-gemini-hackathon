@@ -154,7 +154,7 @@ export default function CameraPage() {
   } = useMeetingAssistant();
 
   // Transcript management (REFACTORED)
-  const { fullTranscript, transcriptSync } = useMeetingTranscripts({
+  const { fullTranscript } = useMeetingTranscripts({
     myPeerId: peerConnection.myPeerId,
     remotePeerId: peerConnection.remotePeerId,
     isInCall: peerConnection.isInCall,
@@ -188,7 +188,7 @@ export default function CameraPage() {
 
   // Action item extraction (REFACTORED)
   const meetingParticipants = createMeetingParticipants(
-    brief.parsedBrief?.participants || [],
+    brief.parsedBrief?.participants ?? [],
   );
   const actionItemExtraction = useActionItemExtraction({
     transcript: fullTranscript,
@@ -205,7 +205,7 @@ export default function CameraPage() {
   // Meeting Attendance tracking
   const meetingAttendance = useMeetingAttendance({
     meetingId: meeting.meetingId,
-    expectedParticipants: brief.parsedBrief?.participants || [],
+    expectedParticipants: brief.parsedBrief?.participants ?? [],
     isInCall: peerConnection.isInCall,
   });
 
@@ -427,34 +427,33 @@ export default function CameraPage() {
   };
 
   // Update camera header and connection data for the layout
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     setCameraHeaderData({
       header: {
         dbStats,
         onSettingsClick: () => setShowSettings(true),
         isInCall: peerConnection.isInCall,
-        actionItems: actionItemExtraction.result?.actionItems || [],
-        decisions: actionItemExtraction.result?.decisions || [],
+        actionItems: actionItemExtraction.result?.actionItems ?? [],
+        decisions: actionItemExtraction.result?.decisions ?? [],
         isProcessing: actionItemExtraction.isExtracting,
         onExportText: () =>
           meetingIntelligence.exportAsText(
-            actionItemExtraction.result?.actionItems || [],
-            actionItemExtraction.result?.decisions || [],
+            actionItemExtraction.result?.actionItems ?? [],
+            actionItemExtraction.result?.decisions ?? [],
             meeting.meetingId,
             sidebarParticipants,
           ),
         onEmailSummary: () =>
           meetingIntelligence.emailSummary(
-            actionItemExtraction.result?.actionItems || [],
-            actionItemExtraction.result?.decisions || [],
+            actionItemExtraction.result?.actionItems ?? [],
+            actionItemExtraction.result?.decisions ?? [],
             meeting.meetingId,
             sidebarParticipants,
           ),
         onCopySummary: () =>
           void meetingIntelligence.copySummaryToClipboard(
-            actionItemExtraction.result?.actionItems || [],
-            actionItemExtraction.result?.decisions || [],
+            actionItemExtraction.result?.actionItems ?? [],
+            actionItemExtraction.result?.decisions ?? [],
             meeting.meetingId,
             sidebarParticipants,
           ),
@@ -480,6 +479,7 @@ export default function CameraPage() {
     return () => {
       setCameraHeaderData(null);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     dbStats.peopleCount,
     dbStats.pendingUnknownsCount,
@@ -676,28 +676,28 @@ export default function CameraPage() {
             ? Math.floor((Date.now() - meeting.callStartTime) / 1000)
             : 0
         }
-        actionItems={actionItemExtraction.result?.actionItems || []}
-        decisions={actionItemExtraction.result?.decisions || []}
+        actionItems={actionItemExtraction.result?.actionItems ?? []}
+        decisions={actionItemExtraction.result?.decisions ?? []}
         onExportText={() => {
           meetingIntelligence.exportAsText(
-            actionItemExtraction.result?.actionItems || [],
-            actionItemExtraction.result?.decisions || [],
+            actionItemExtraction.result?.actionItems ?? [],
+            actionItemExtraction.result?.decisions ?? [],
             meeting.meetingId,
             sidebarParticipants,
           );
         }}
         onExportEmail={() => {
           meetingIntelligence.emailSummary(
-            actionItemExtraction.result?.actionItems || [],
-            actionItemExtraction.result?.decisions || [],
+            actionItemExtraction.result?.actionItems ?? [],
+            actionItemExtraction.result?.decisions ?? [],
             meeting.meetingId,
             sidebarParticipants,
           );
         }}
         onCopy={() =>
           meetingIntelligence.copySummaryToClipboard(
-            actionItemExtraction.result?.actionItems || [],
-            actionItemExtraction.result?.decisions || [],
+            actionItemExtraction.result?.actionItems ?? [],
+            actionItemExtraction.result?.decisions ?? [],
             meeting.meetingId,
             sidebarParticipants,
           )

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useCallback, useState } from "react";
-import Peer, { type DataConnection } from "peerjs";
+import type Peer from "peerjs";
+import { type DataConnection } from "peerjs";
 import type { TranscriptMessage } from "~/components/camera/TranscriptPanel";
 
 interface UseTranscriptSyncOptions {
@@ -22,8 +23,8 @@ export function useTranscriptSync({
 
   // Send transcript chunk to remote peer via PeerJS data channel
   const sendTranscript = useCallback(
-    (text: string, isFinal: boolean = false) => {
-      if (!dataConnRef.current || !dataConnRef.current.open) {
+    (text: string, isFinal = false) => {
+      if (!dataConnRef.current?.open) {
         console.warn("[TranscriptSync] Data connection not open");
         return;
       }
