@@ -17,7 +17,6 @@ from agentverse_client import agentverse_client
 async def lifespan(app: FastAPI):
     """Manage application lifespan."""
     # Startup
-    config.validate()
     print(f"🚀 Agent Recommender Service starting on {config.HOST}:{config.PORT}")
     print(f"📡 ASI:One Model: {config.ASI_ONE_MODEL}")
     print(f"🔍 AgentVerse URL: {config.AGENTVERSE_BASE_URL}")
@@ -123,6 +122,88 @@ async def test_with_example():
         }
     except Exception as e:
         print(f"Error in test endpoint: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/accept-agent")
+async def accept_agent(agent_data: dict):
+    """
+    Cache an agent that the user has accepted/selected.
+    
+    Request body should include:
+    - agent: The agent object with name, description, address, etc.
+    - query: The query/category this agent is relevant for
+    """
+    try:
+        agent = agent_data.get("agent")
+        query = agent_data.get("query")
+        
+        if not agent or not query:
+            raise HTTPException(status_code=400, detail="Missing 'agent' or 'query' in request")
+        
+        asi_one_client.add_accepted_agent(agent, query)
+        
+        return {
+            "status": "success",
+            "message": f"Agent '{agent.get('name')}' cached for '{query}'"
+        }
+    except Exception as e:
+        print(f"Error accepting agent: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/interested-agent")
+async def mark_interested_agent(agent_data: dict):
+    """
+    Mark that the user is interested in an agent.
+    Tracks how many times agents appear and user interest separately.
+    
+    Request body should include:
+    - agent: The agent object with name, description, address, etc.
+    """
+    try:
+        agent = agent_data.get("agent")
+        
+        if not agent:
+            raise HTTPException(status_code=400, detail="Missing 'agent' in request")
+        
+        asi_one_client.mark_agent_interest(agent)
+        
+        # Get updated interest data
+        address = agent.get('address')
+        interest_data = asi_one_client.agent_interest.get(address, {})
+        
+        return {
+            "status": "success",
+            "message": f"Marked interest in '{agent.get('name')}'",
+            "interest_count": interest_data.get('interest_count', 0),
+            "appearance_count": interest_data.get('appearance_count', 0)
+        }
+    except Exception as e:
+        print(f"Error marking agent interest: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/interested-agents")
+async def get_interested_agents(min_interest: int = 1):
+    """
+    Get all agents the user has marked interest in.
+    
+    Query params:
+    - min_interest: Minimum interest count to include (default: 1)
+    
+    Returns agents sorted by interest count (descending).
+    """
+    try:
+        interested = asi_one_client.get_interested_agents(min_interest)
+        
+        return {
+            "status": "success",
+            "count": len(interested),
+            "agents": interested
+        }
+    except Exception as e:
+        print(f"Error getting interested agents: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 

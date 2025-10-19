@@ -3,7 +3,11 @@
  * Captures multiple face samples over time for better recognition
  */
 
-import { detectFaces, extractFaceImage } from "./face-detection";
+import {
+  detectFaces,
+  extractFaceImage,
+  calculateDistance,
+} from "./face-detection";
 import { addOrUpdatePerson } from "./face-database";
 import { checkFaceQuality, checkLighting } from "./face-quality-check";
 import { preprocessAuto } from "./image-prepr";
@@ -44,6 +48,8 @@ export async function capturePersonSamples(
     minConfidence?: number;
     minQualityScore?: number;
     enablePreprocessing?: boolean;
+    targetDescriptor?: Float32Array; // Optional: only capture faces matching this descriptor
+    matchThreshold?: number; // Threshold for matching target descriptor
   } = {},
   onProgress?: (progress: CaptureProgress) => void,
 ): Promise<CaptureResult> {
@@ -53,6 +59,8 @@ export async function capturePersonSamples(
     minConfidence = 0.65,
     minQualityScore = 60,
     enablePreprocessing = true,
+    targetDescriptor,
+    matchThreshold = 0.4,
   } = options;
 
   const capturedDescriptors: Float32Array[] = [];
@@ -115,9 +123,11 @@ export async function capturePersonSamples(
       // Detect faces in current frame
       let faces;
       try {
+        // If we have a target descriptor, detect all faces to find the matching one
+        // Otherwise, just detect the primary face
         faces = await detectFaces(inputElement, {
           minConfidence,
-          maxFaces: 1, // Only capture the primary face
+          maxFaces: targetDescriptor ? 10 : 1,
         });
       } catch (error) {
         console.error("[Auto-Capture] Error during face detection:", error);
@@ -166,7 +176,50 @@ export async function capturePersonSamples(
       // Reset failure counter on success
       consecutiveFailures = 0;
 
-      const face = faces[0]!;
+      // If target descriptor is provided, find the face that matches it
+      let face = faces[0]!;
+
+      if (targetDescriptor) {
+        let bestMatch: { face: (typeof faces)[0]; distance: number } | null =
+          null;
+
+        for (const detectedFace of faces) {
+          const distance = calculateDistance(
+            detectedFace.descriptor,
+            targetDescriptor,
+          );
+
+          if (distance <= matchThreshold) {
+            if (!bestMatch || distance < bestMatch.distance) {
+              bestMatch = { face: detectedFace, distance };
+            }
+          }
+        }
+
+        if (!bestMatch) {
+          console.warn(
+            `[Auto-Capture] None of the ${faces.length} detected face(s) match target person`,
+          );
+
+          reportProgress(
+            capturedDescriptors.length,
+            "capturing",
+            faces.length > 1
+              ? `${faces.length} people detected. Please ensure only the correct person is in frame.`
+              : "Wrong person detected. Please ensure the correct person is in frame.",
+          );
+
+          // Retry this capture
+          i--;
+          await new Promise((resolve) => setTimeout(resolve, 500));
+          continue;
+        }
+
+        face = bestMatch.face;
+        console.log(
+          `[Auto-Capture] Found matching face (distance: ${bestMatch.distance.toFixed(3)})${faces.length > 1 ? ` among ${faces.length} detected faces` : ""}`,
+        );
+      }
 
       // Check face quality
       const quality = checkFaceQuality(face, videoElement);

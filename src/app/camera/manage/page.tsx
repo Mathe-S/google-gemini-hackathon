@@ -1,62 +1,61 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { toast } from "sonner";
+import { getAllPeople, clearAllData, type Person } from "~/lib/face-database";
 import { PersonCard } from "~/components/person-card";
 import { AlertCircle, ArrowLeft, Users, Trash2 } from "lucide-react";
-import { api } from "~/trpc/react";
-
-// Type for person from database
-export interface Person {
-  id: string;
-  name: string;
-  faceDescriptors: unknown; // Will be number[][] from JSONB
-  dateAdded: Date;
-  lastSeen: Date | null;
-  email: string | null;
-  phone: string | null;
-  role: string | null;
-  company: string | null;
-  notes: string | null;
-}
 
 export default function ManagePage() {
+  const [people, setPeople] = useState<Person[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
 
-  // tRPC queries and mutations
-  const {
-    data: people = [],
-    isLoading,
-    refetch,
-  } = api.person.getAll.useQuery();
-  const clearAllMutation = api.person.clearAll.useMutation({
-    onSuccess: () => {
-      toast.success("All data cleared successfully");
-      setShowClearConfirm(false);
-      void refetch();
-    },
-    onError: (error) => {
-      console.error("[Manage] Error clearing data:", error);
-      toast.error("Failed to clear data");
-    },
-  });
+  // Load people from database
+  const loadPeople = async () => {
+    try {
+      setIsLoading(true);
+      const allPeople = await getAllPeople();
+      setPeople(allPeople);
+    } catch (error) {
+      console.error("[Manage] Error loading people:", error);
+      toast.error("Failed to load people");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Initial load
+  useEffect(() => {
+    void loadPeople();
+  }, []);
 
   // Handle clearing all data
-  const handleClearAll = () => {
-    clearAllMutation.mutate();
+  const handleClearAll = async () => {
+    try {
+      await clearAllData();
+      setPeople([]);
+      setShowClearConfirm(false);
+      toast.success("All data cleared successfully");
+    } catch (error) {
+      console.error("[Manage] Error clearing data:", error);
+      toast.error("Failed to clear data");
+    }
   };
 
   // Handle person deleted
-  const handlePersonDeleted = () => {
-    void refetch();
+  const handlePersonDeleted = (personId: string) => {
+    setPeople((prev) => prev.filter((p) => p.id !== personId));
   };
 
   // Handle person updated
-  const handlePersonUpdated = () => {
-    void refetch();
+  const handlePersonUpdated = (updatedPerson: Person) => {
+    setPeople((prev) =>
+      prev.map((p) => (p.id === updatedPerson.id ? updatedPerson : p)),
+    );
   };
 
   return (
