@@ -272,14 +272,14 @@ export default function CameraPage() {
           <div className="flex flex-col gap-4">
             {/* Loading indicator */}
             {isModelsLoading && (
-              <div className="rounded-lg bg-blue-100 p-4 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
+              <div className="rounded-lg bg-blue-100 p-4 text-blue-800">
                 Loading face detection models...
               </div>
             )}
 
             {/* Error display */}
             {camera.error && (
-              <div className="rounded-lg bg-red-100 p-4 text-red-800 dark:bg-red-900 dark:text-red-200">
+              <div className="rounded-lg bg-red-100 p-4 text-red-800">
                 {camera.error}
               </div>
             )}
@@ -361,7 +361,7 @@ export default function CameraPage() {
           </div>
         </Card>
 
-        <div className="max-w-2xl text-center text-sm text-gray-600 dark:text-gray-400">
+        <div className="max-w-2xl text-center text-sm text-gray-600">
           <p>
             This page uses real-time face recognition and speech-to-text. The
             system will detect faces, recognize known people, track unknown
