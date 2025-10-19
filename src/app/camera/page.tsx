@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
+import { toast } from "sonner";
 import { loadFaceDetectionModels, drawFaceBoxes } from "~/lib/face-detection";
 import {
   recognizeAndProcessFaces,
@@ -10,7 +11,14 @@ import {
   getRecognitionStats,
   type RecognitionResult,
 } from "~/lib/face-recognition-manager";
-import { initDatabase, getDatabaseStats } from "~/lib/face-database";
+import {
+  initDatabase,
+  getDatabaseStats,
+  removePendingUnknown,
+} from "~/lib/face-database";
+import { UnknownPersonNotification } from "~/components/unknown-person-notification";
+import { useNotificationQueue } from "~/hooks/use-notification-queue";
+import { capturePersonSamples, type CaptureProgress } from "~/lib/auto-capture";
 
 export default function CameraPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -37,6 +45,16 @@ export default function CameraPage() {
   // Detection settings
   const [detectionInterval] = useState(500); // ms between detections
   const [showOverlay, setShowOverlay] = useState(true);
+
+  // Notification system state
+  const [notificationRefreshTrigger, setNotificationRefreshTrigger] =
+    useState(0);
+  const notificationQueue = useNotificationQueue(notificationRefreshTrigger);
+
+  // Auto-capture state
+  const [isCapturing, setIsCapturing] = useState(false);
+  const [captureProgress, setCaptureProgress] =
+    useState<CaptureProgress | null>(null);
 
   // Initialize database and load models on mount
   useEffect(() => {
@@ -215,6 +233,104 @@ export default function CameraPage() {
     }
   };
 
+  // Handle submitting a name for an unknown person
+  const handleSubmitName = async (name: string) => {
+    const notification = notificationQueue.currentNotification;
+    if (!notification || !videoRef.current) return;
+
+    const unknownId = notification.unknown.id;
+
+    try {
+      // Pause regular detection during capture
+      stopFaceDetection();
+
+      setIsCapturing(true);
+      setCaptureProgress({ current: 0, total: 5, status: "capturing" });
+
+      console.log("[Camera] Starting capture for:", name);
+
+      // Capture multiple face samples
+      const result = await capturePersonSamples(
+        videoRef.current,
+        name,
+        {
+          captureCount: 5,
+          intervalMs: 600,
+          minConfidence: 0.4, // Lower threshold during capture
+        },
+        (progress) => {
+          console.log("[Camera] Capture progress:", progress);
+          setCaptureProgress(progress);
+        },
+      );
+
+      if (result.success) {
+        // Success! Remove from pending unknowns and queue
+        await removePendingUnknown(unknownId);
+        notificationQueue.removeFromQueue(unknownId);
+
+        // Refresh database stats
+        const stats = await getDatabaseStats();
+        setDbStats(stats);
+
+        // Refresh notification queue
+        setNotificationRefreshTrigger((prev) => prev + 1);
+
+        toast.success(`Added ${name} to recognized people!`, {
+          description: `Captured ${result.capturedCount} face samples`,
+        });
+      } else {
+        toast.error("Failed to capture face samples", {
+          description: result.error ?? "Please try again",
+        });
+      }
+    } catch (error) {
+      console.error("[Camera] Error during capture:", error);
+      toast.error("An error occurred during capture");
+    } finally {
+      setIsCapturing(false);
+      setCaptureProgress(null);
+
+      // Resume regular detection
+      if (modelsLoaded && isCameraActive) {
+        startFaceDetection();
+      }
+    }
+  };
+
+  // Handle dismissing a notification
+  const handleDismissNotification = async () => {
+    const notification = notificationQueue.currentNotification;
+    if (!notification) return;
+
+    const unknownId = notification.unknown.id;
+
+    try {
+      // Remove from pending unknowns and queue
+      await removePendingUnknown(unknownId);
+      notificationQueue.removeFromQueue(unknownId);
+
+      // Refresh database stats
+      const stats = await getDatabaseStats();
+      setDbStats(stats);
+
+      // Refresh notification queue
+      setNotificationRefreshTrigger((prev) => prev + 1);
+
+      toast.info("Unknown person dismissed");
+    } catch (error) {
+      console.error("[Camera] Error dismissing notification:", error);
+      toast.error("Failed to dismiss notification");
+    }
+  };
+
+  // Refresh notification queue when pending unknowns change
+  useEffect(() => {
+    if (dbStats.pendingUnknownsCount > 0) {
+      setNotificationRefreshTrigger((prev) => prev + 1);
+    }
+  }, [dbStats.pendingUnknownsCount]);
+
   // Start camera when component mounts and models are loaded
   useEffect(() => {
     if (modelsLoaded && !isCameraActive && !isModelsLoading) {
@@ -366,6 +482,30 @@ export default function CameraPage() {
           )}
         </div>
       </div>
+
+      {/* Unknown Person Notification */}
+      {notificationQueue.currentNotification && (
+        <UnknownPersonNotification
+          unknownId={notificationQueue.currentNotification.unknown.id}
+          croppedImage={
+            notificationQueue.currentNotification.unknown.croppedImage
+          }
+          detectionCount={
+            notificationQueue.currentNotification.unknown.detectionCount
+          }
+          onSubmit={handleSubmitName}
+          onDismiss={handleDismissNotification}
+          isCapturing={isCapturing}
+          captureProgress={
+            captureProgress
+              ? {
+                  current: captureProgress.current,
+                  total: captureProgress.total,
+                }
+              : undefined
+          }
+        />
+      )}
     </div>
   );
 }

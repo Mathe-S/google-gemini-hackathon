@@ -19,9 +19,9 @@ Real-time incremental person recognition system using face detection library + G
 
 ### Configure Environment
 
-- [ ] Add Gemini API key to environment variables
-- [ ] Create `.env.local` with `NEXT_PUBLIC_GEMINI_API_KEY`
-- [ ] Set up API route for Gemini calls if needed (to hide API key)
+- [x] Add Gemini API key to environment variables
+- [x] Create `.env.local` with `NEXT_PUBLIC_GEMINI_API_KEY`
+- [x] Set up API route for Gemini calls if needed (to hide API key)
 
 ---
 
@@ -128,34 +128,34 @@ Real-time incremental person recognition system using face detection library + G
 
 ### Notification Component
 
-- [ ] Create `UnknownPersonNotification` component
-  - [ ] Props: `croppedImage`, `detectionCount`, `onSubmit`, `onDismiss`
-  - [ ] Display cropped face image (reasonable size, e.g., 150x150px)
-  - [ ] Show detection counter: "Detected X times"
-  - [ ] Text input for name (with focus on mount)
-  - [ ] Submit button
-  - [ ] Optional dismiss/ignore button
+- [x] Create `UnknownPersonNotification` component
+  - [x] Props: `croppedImage`, `detectionCount`, `onSubmit`, `onDismiss`
+  - [x] Display cropped face image (reasonable size, e.g., 150x150px)
+  - [x] Show detection counter: "Detected X times"
+  - [x] Text input for name (with focus on mount)
+  - [x] Submit button
+  - [x] Optional dismiss/ignore button
 
 ### Notification Queue System
 
-- [ ] Create state for notification queue
-- [ ] Show only first notification from queue
-- [ ] When user submits name:
-  - [ ] Trigger auto-capture process (see section 6)
-  - [ ] Remove notification from queue
-  - [ ] Show next notification if queue not empty
-- [ ] When user dismisses:
-  - [ ] Remove from pending unknowns
-  - [ ] Show next notification
+- [x] Create state for notification queue
+- [x] Show only first notification from queue
+- [x] When user submits name:
+  - [x] Trigger auto-capture process (see section 6)
+  - [x] Remove notification from queue
+  - [x] Show next notification if queue not empty
+- [x] When user dismisses:
+  - [x] Remove from pending unknowns
+  - [x] Show next notification
 
 ### Unknown Person Detection Logic
 
-- [ ] When unknown face detected:
-  - [ ] Check if similar descriptor already in pending unknowns (avoid duplicates)
-  - [ ] If exists: increment counter, update notification
-  - [ ] If new: add to pending unknowns and queue
-  - [ ] Crop face from frame using bounding box
-  - [ ] Store cropped image with descriptor
+- [x] When unknown face detected:
+  - [x] Check if similar descriptor already in pending unknowns (avoid duplicates)
+  - [x] If exists: increment counter, update notification
+  - [x] If new: add to pending unknowns and queue
+  - [x] Crop face from frame using bounding box
+  - [x] Store cropped image with descriptor
 
 ---
 
@@ -163,29 +163,29 @@ Real-time incremental person recognition system using face detection library + G
 
 ### Multi-Image Capture Process
 
-- [ ] When user submits name for unknown person:
-  - [ ] Show capture indicator ("Capturing profile... 1/5")
-  - [ ] Start capturing process
-  - [ ] Capture 3-5 images over 2-3 seconds (one every 500-750ms)
-  - [ ] For each capture:
-    - [ ] Detect face in current frame
-    - [ ] Extract face descriptor
-    - [ ] Store cropped face image
-    - [ ] Update progress indicator
-  - [ ] After all captures:
-    - [ ] Save person with name + all descriptors + images to IndexedDB
-    - [ ] Remove from pending unknowns
-    - [ ] Hide notification
-    - [ ] Show brief success toast (optional)
+- [x] When user submits name for unknown person:
+  - [x] Show capture indicator ("Capturing profile... 1/5")
+  - [x] Start capturing process
+  - [x] Capture 3-5 images over 2-3 seconds (one every 500-750ms)
+  - [x] For each capture:
+    - [x] Detect face in current frame
+    - [x] Extract face descriptor
+    - [x] Store cropped face image
+    - [x] Update progress indicator
+  - [x] After all captures:
+    - [x] Save person with name + all descriptors + images to IndexedDB
+    - [x] Remove from pending unknowns
+    - [x] Hide notification
+    - [x] Show brief success toast (optional)
 
 ### Handle Capture Failures
 
-- [ ] If face not detected during capture sequence:
-  - [ ] Show warning: "Please stay in frame"
-  - [ ] Retry or extend capture time
-- [ ] If capture fails entirely:
-  - [ ] Show error message
-  - [ ] Save with available images only or cancel
+- [x] If face not detected during capture sequence:
+  - [x] Show warning: "Please stay in frame"
+  - [x] Retry or extend capture time
+- [x] If capture fails entirely:
+  - [x] Show error message
+  - [x] Save with available images only or cancel
 
 ---
 
