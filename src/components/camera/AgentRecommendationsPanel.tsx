@@ -48,6 +48,14 @@ export function AgentRecommendationsPanel({
     setDisplayAgents(agents);
   }, [agents]);
 
+  // Auto-minimize when panel becomes empty
+  useEffect(() => {
+    const isEmpty = displayAgents.length === 0;
+    if (isEmpty && !isMinimized) {
+      onToggleMinimize();
+    }
+  }, [displayAgents.length, isMinimized, onToggleMinimize]);
+
   // Save interested agents to localStorage
   const saveInterests = useCallback(
     (interests: string[]) => {

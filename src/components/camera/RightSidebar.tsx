@@ -10,7 +10,9 @@ import { TranscriptPanel, type TranscriptMessage } from "./TranscriptPanel";
 import { ActionItemsPanel } from "./ActionItemsPanel";
 import { AgentRecommendationsPanel, type Agent } from "./AgentRecommendationsPanel";
 import { NewPeoplePanel, type DetectedPerson } from "./NewPeoplePanel";
+import { RecognizedPeoplePanel } from "./RecognizedPeoplePanel";
 import type { ExtractionResult } from "~/lib/action-item-extractor";
+import type { RecognitionResult } from "~/lib/face-recognition-manager";
 
 interface ParsedBrief {
   objectives: string[];
@@ -23,6 +25,7 @@ interface PanelStates {
   transcript: { isMinimized: boolean; setIsMinimized: (value: boolean) => void };
   agents: { isMinimized: boolean; setIsMinimized: (value: boolean) => void };
   newPeople: { isMinimized: boolean; setIsMinimized: (value: boolean) => void };
+  recognizedPeople: { isMinimized: boolean; setIsMinimized: (value: boolean) => void };
   reminders: { isMinimized: boolean; setIsMinimized: (value: boolean) => void };
   actionItems: { isMinimized: boolean; setIsMinimized: (value: boolean) => void };
 }
@@ -55,6 +58,9 @@ interface RightSidebarProps {
   cameraActive: boolean;
   videoRef?: React.RefObject<HTMLVideoElement | null>;
 
+  // Recognized people
+  recognizedPeople: RecognitionResult[];
+
   // Panel states
   panels: PanelStates;
 }
@@ -77,6 +83,7 @@ export function RightSidebar({
   onDismissAll,
   cameraActive,
   videoRef,
+  recognizedPeople,
   panels,
 }: RightSidebarProps) {
   return (
@@ -128,6 +135,15 @@ export function RightSidebar({
           onToggleMinimize={() => panels.agents.setIsMinimized(!panels.agents.isMinimized)}
           userId={userId}
           agents={recommendedAgents}
+        />
+      </div>
+
+      {/* Recognized People Panel - Shows known people with notes and advice */}
+      <div className={panels.recognizedPeople.isMinimized ? "h-auto border-t border-gray-200" : "flex-1 overflow-y-auto border-t border-gray-200"}>
+        <RecognizedPeoplePanel
+          isMinimized={panels.recognizedPeople.isMinimized}
+          onToggleMinimize={() => panels.recognizedPeople.setIsMinimized(!panels.recognizedPeople.isMinimized)}
+          recognitionResults={recognizedPeople}
         />
       </div>
 

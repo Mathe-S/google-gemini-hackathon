@@ -48,6 +48,7 @@ import {
   MessageCircle,
   Target,
   Clock,
+  Link,
 } from "lucide-react";
 import { formatTimestamp } from "~/lib/utils/formatting";
 
@@ -55,6 +56,9 @@ interface PersonCardProps {
   person: Person;
   onDeleted: (personId: string) => void;
   onUpdated: (person: Person) => void;
+  linkedNote?: { id: number; personName: string; content: string; personFaceId: string | null } | null;
+  onStartLinking?: () => void;
+  onUnlink?: () => void;
 }
 
 // Icon mapping for dynamic rendering
@@ -79,7 +83,7 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   FileText,
 };
 
-export function PersonCard({ person, onDeleted, onUpdated }: PersonCardProps) {
+export function PersonCard({ person, onDeleted, onUpdated, linkedNote, onStartLinking, onUnlink }: PersonCardProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -262,7 +266,7 @@ export function PersonCard({ person, onDeleted, onUpdated }: PersonCardProps) {
   };
 
   return (
-    <Card className="overflow-hidden transition-shadow hover:shadow-lg">
+    <Card className={`overflow-hidden transition-shadow hover:shadow-lg ${linkedNote ? 'border-green-500 border-2' : ''}`}>
       {/* Image Section with Gradient Overlay */}
       <div className="relative aspect-square bg-gradient-to-br from-blue-50 to-indigo-50">
         {primaryImage ? (
@@ -279,6 +283,14 @@ export function PersonCard({ person, onDeleted, onUpdated }: PersonCardProps) {
         ) : (
           <div className="flex h-full items-center justify-center">
             <User className="h-20 w-20 text-gray-300" />
+          </div>
+        )}
+
+        {/* Linked Status Badge */}
+        {linkedNote && (
+          <div className="absolute top-2 left-2 bg-green-500 text-white px-2 py-1 rounded-full text-xs font-semibold flex items-center gap-1">
+            <Link className="h-3 w-3" />
+            Linked
           </div>
         )}
 
@@ -401,6 +413,52 @@ export function PersonCard({ person, onDeleted, onUpdated }: PersonCardProps) {
         {/* Expanded View */}
         {!isEditing && isExpanded && (
           <>
+            {/* Linking Section */}
+            <div className="border-b pb-4 mb-4">
+              {linkedNote ? (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h4 className="font-semibold flex items-center gap-2">
+                      <Link className="h-4 w-4 text-green-600" />
+                      Linked to Note
+                    </h4>
+                    {onUnlink && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={onUnlink}
+                      >
+                        Unlink
+                      </Button>
+                    )}
+                  </div>
+                  <Card className="p-3 bg-gray-50">
+                    <p className="text-sm font-medium">{linkedNote.personName}</p>
+                    <p className="text-xs text-gray-600 mt-1 line-clamp-3">
+                      {linkedNote.content}
+                    </p>
+                  </Card>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <p className="text-sm text-gray-600">
+                    Link this person to a note from your database
+                  </p>
+                  {onStartLinking && (
+                    <Button
+                      variant="default"
+                      size="sm"
+                      onClick={onStartLinking}
+                      className="w-full"
+                    >
+                      <Link className="mr-2 h-4 w-4" />
+                      Link to Note
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
+
             <div className="mb-4 space-y-3">
               <h4 className="font-semibold text-gray-900">Information</h4>
 

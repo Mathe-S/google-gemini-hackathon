@@ -670,6 +670,7 @@ export default function CameraPage() {
           onDismissAll={handleDismissAll}
           cameraActive={camera.isCameraActive}
           videoRef={remoteVideoRef}
+          recognizedPeople={localFaceDetection.recognitionResults}
           panels={panels}
         />
       </div>
