@@ -55,41 +55,41 @@ export function UnknownPersonNotification({
   };
 
   return (
-    <Card className="fixed right-6 bottom-6 z-50 w-96 overflow-hidden border-2 border-blue-500 bg-white shadow-2xl dark:bg-gray-900">
+    <Card className="fixed right-6 bottom-6 z-50 w-96 overflow-hidden border-2 border-blue-500 bg-white shadow-2xl">
       {/* Header */}
-      <div className="flex items-center justify-between border-b bg-blue-50 px-4 py-3 dark:bg-blue-950">
+      <div className="flex items-center justify-between border-b bg-blue-50 px-4 py-3">
         <button
           onClick={() => setIsCollapsed(!isCollapsed)}
           className="flex flex-1 items-center gap-2 text-left"
           disabled={isCapturing}
         >
           <div className="flex-1">
-            <h3 className="text-lg font-semibold text-blue-900 dark:text-blue-100">
+            <h3 className="text-lg font-semibold text-blue-900">
               Unknown Person Detected
             </h3>
-            <p className="text-sm text-blue-700 dark:text-blue-300">
+            <p className="text-sm text-blue-700">
               Detected {detectionCount}{" "}
               {detectionCount === 1 ? "time" : "times"}
               {queueLength > 1 && (
-                <span className="ml-2 rounded-full bg-blue-200 px-2 py-0.5 text-xs font-semibold text-blue-900 dark:bg-blue-800 dark:text-blue-100">
+                <span className="ml-2 rounded-full bg-blue-200 px-2 py-0.5 text-xs font-semibold text-blue-900">
                   {queueLength} in queue
                 </span>
               )}
             </p>
           </div>
           {isCollapsed ? (
-            <ChevronDown className="h-5 w-5 text-blue-900 dark:text-blue-100" />
+            <ChevronDown className="h-5 w-5 text-blue-900" />
           ) : (
-            <ChevronUp className="h-5 w-5 text-blue-900 dark:text-blue-100" />
+            <ChevronUp className="h-5 w-5 text-blue-900" />
           )}
         </button>
         <button
           onClick={onDismiss}
-          className="ml-2 rounded-full p-1 transition-colors hover:bg-blue-100 dark:hover:bg-blue-900"
+          className="ml-2 rounded-full p-1 transition-colors hover:bg-blue-100"
           disabled={isCapturing}
           aria-label="Dismiss"
         >
-          <X className="h-5 w-5 text-blue-900 dark:text-blue-100" />
+          <X className="h-5 w-5 text-blue-900" />
         </button>
       </div>
 
@@ -104,7 +104,7 @@ export function UnknownPersonNotification({
                 alt="Unknown person"
                 width={160}
                 height={160}
-                className="h-full w-full rounded-lg border-2 border-gray-300 object-cover dark:border-gray-600"
+                className="h-full w-full rounded-lg border-2 border-gray-300 object-cover"
               />
               {isCapturing && (
                 <div className="absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-black/70">
@@ -123,14 +123,14 @@ export function UnknownPersonNotification({
           {isCapturing && captureProgress && (
             <div className="mb-4">
               <div className="mb-2 flex items-center justify-between text-sm">
-                <span className="font-medium text-gray-700 dark:text-gray-300">
+                <span className="font-medium text-gray-700">
                   Capturing profile images
                 </span>
-                <span className="text-gray-600 dark:text-gray-400">
+                <span className="text-gray-600">
                   {captureProgress.current}/{captureProgress.total}
                 </span>
               </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
+              <div className="h-2 w-full overflow-hidden rounded-full bg-gray-200">
                 <div
                   className="h-full bg-blue-500 transition-all duration-300"
                   style={{
@@ -138,7 +138,7 @@ export function UnknownPersonNotification({
                   }}
                 />
               </div>
-              <p className="mt-2 text-xs text-gray-600 dark:text-gray-400">
+              <p className="mt-2 text-xs text-gray-600">
                 Please stay in frame and move slightly for better recognition
               </p>
             </div>
@@ -150,7 +150,7 @@ export function UnknownPersonNotification({
               <div>
                 <label
                   htmlFor={`name-input-${unknownId}`}
-                  className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                  className="mb-1 block text-sm font-medium text-gray-700"
                 >
                   Who is this?
                 </label>
@@ -201,7 +201,7 @@ export function UnknownPersonNotification({
 
           {/* Info Text */}
           {!isCapturing && (
-            <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
+            <p className="mt-3 text-xs text-gray-500">
               After entering a name, we&apos;ll capture a few images to improve
               recognition accuracy.
             </p>

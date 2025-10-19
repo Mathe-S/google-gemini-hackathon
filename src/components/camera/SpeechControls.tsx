@@ -62,7 +62,7 @@ export function SpeechControls({
 
       {/* Speech Error Display */}
       {speechError && (
-        <div className="text- red-800 rounded-lg bg-red-100 p-3 text-sm dark:bg-red-900 dark:text-red-200">
+        <div className="text- red-800 rounded-lg bg-red-100 p-3 text-sm">
           {speechError}
         </div>
       )}

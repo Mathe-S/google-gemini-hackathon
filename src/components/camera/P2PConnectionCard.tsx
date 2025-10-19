@@ -35,17 +35,17 @@ export function P2PConnectionCard({
         <div className="flex items-center justify-between">
           <div className="flex-1">
             <div className="flex items-center gap-2">
-              <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
+              <p className="text-sm font-medium text-gray-700">
                 Your Video Call ID:
               </p>
               <span
                 className={`text-xs ${
                   peerConnectionState === "connected"
-                    ? "text-green-600 dark:text-green-400"
+                    ? "text-green-600"
                     : peerConnectionState === "connecting"
-                      ? "text-yellow-600 dark:text-yellow-400"
+                      ? "text-yellow-600"
                       : peerConnectionState === "ready"
-                        ? "text-green-600 dark:text-green-400"
+                        ? "text-green-600"
                         : "text-gray-500"
                 }`}
               >
@@ -58,7 +58,7 @@ export function P2PConnectionCard({
                       : "○ Not Ready"}
               </span>
             </div>
-            <code className="font-mono text-lg text-cyan-600 dark:text-cyan-400">
+            <code className="font-mono text-lg text-cyan-600">
               {myPeerId}
             </code>
           </div>
@@ -91,7 +91,7 @@ export function P2PConnectionCard({
               value={remotePeerId}
               onChange={(e) => onRemotePeerIdChange(e.target.value)}
               placeholder="Enter peer ID to call (e.g., user-abc1234)"
-              className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+              className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm"
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   onCallPeer();
@@ -107,8 +107,8 @@ export function P2PConnectionCard({
             </Button>
           </div>
         ) : (
-          <div className="flex items-center justify-between rounded-md bg-green-100 p-3 dark:bg-green-900">
-            <span className="text-sm font-medium text-green-800 dark:text-green-200">
+          <div className="flex items-center justify-between rounded-md bg-green-100 p-3">
+            <span className="text-sm font-medium text-green-800">
               Call Active
             </span>
             <Button onClick={onEndCall} size="sm" variant="destructive">
@@ -117,7 +117,7 @@ export function P2PConnectionCard({
           </div>
         )}
 
-        <p className="text-xs text-gray-500 dark:text-gray-400">
+        <p className="text-xs text-gray-500">
           {!isInCall
             ? "Share your ID or link, or enter someone's ID to call them directly."
             : "You are currently in a video call. The remote video will appear below."}

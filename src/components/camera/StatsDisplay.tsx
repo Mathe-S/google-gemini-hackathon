@@ -37,8 +37,8 @@ export function StatsDisplay({
   return (
     <div className="grid gap-4 md:grid-cols-2">
       {/* Local Camera Stats */}
-      <div className="space-y-2 rounded-lg bg-gray-100 p-4 text-sm dark:bg-gray-800">
-        <h4 className="mb-2 font-semibold text-blue-600 dark:text-blue-400">
+      <div className="space-y-2 rounded-lg bg-gray-100 p-4 text-sm">
+        <h4 className="mb-2 font-semibold text-blue-600">
           Local Camera
         </h4>
         <div className="flex items-center justify-between">
@@ -66,8 +66,8 @@ export function StatsDisplay({
 
       {/* Remote Camera Stats */}
       {isInCall && hasRemoteStream && (
-        <div className="space-y-2 rounded-lg bg-gray-100 p-4 text-sm dark:bg-gray-800">
-          <h4 className="mb-2 font-semibold text-purple-600 dark:text-purple-400">
+        <div className="space-y-2 rounded-lg bg-gray-100 p-4 text-sm">
+          <h4 className="mb-2 font-semibold text-purple-600">
             Remote Camera
           </h4>
           <div className="flex items-center justify-between">
@@ -98,9 +98,9 @@ export function StatsDisplay({
 
       {/* Database Stats - Full Width */}
       <div
-        className={`space-y-2 rounded-lg bg-blue-50 p-4 text-sm dark:bg-blue-900/20 ${isInCall && hasRemoteStream ? "md:col-span-2" : ""}`}
+        className={`space-y-2 rounded-lg bg-blue-50 p-4 text-sm ${isInCall && hasRemoteStream ? "md:col-span-2" : ""}`}
       >
-        <h4 className="mb-2 font-semibold text-blue-700 dark:text-blue-300">
+        <h4 className="mb-2 font-semibold text-blue-700">
           Database
         </h4>
         <div className="flex items-center justify-between">
