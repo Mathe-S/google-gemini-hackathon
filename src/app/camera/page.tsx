@@ -21,6 +21,9 @@ import {
 import { UnknownPersonNotification } from "~/components/unknown-person-notification";
 import { useNotificationQueue } from "~/hooks/use-notification-queue";
 import { capturePersonSamples, type CaptureProgress } from "~/lib/auto-capture";
+import { AgentRecommender } from "~/components/AgentRecommender";
+import { useMeetingAssistant } from "~/hooks/useMeetingAssistant";
+import { LiveTranscript } from "~/components/meet/LiveTranscript";
 
 export default function CameraPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -57,6 +60,20 @@ export default function CameraPage() {
   const [isCapturing, setIsCapturing] = useState(false);
   const [captureProgress, setCaptureProgress] =
     useState<CaptureProgress | null>(null);
+
+  // Speech recognition state - using Gemini Live API
+  const {
+    isListening,
+    status: speechStatus,
+    liveTranscript,
+    transcriptHistory,
+    startListening: startMeetingListening,
+    stopListening: stopMeetingListening,
+    error: speechError,
+  } = useMeetingAssistant();
+
+  // Combined transcript for agent recommendations
+  const fullTranscript = transcriptHistory.join(' ') + ' ' + liveTranscript;
 
   // Initialize database and load models on mount
   useEffect(() => {
@@ -436,6 +453,54 @@ export default function CameraPage() {
               )}
             </div>
 
+            {/* Speech Recognition Controls */}
+            {isCameraActive && (
+              <div className="flex gap-4">
+                {!isListening ? (
+                  <Button
+                    onClick={startMeetingListening}
+                    className="flex-1 bg-emerald-600 hover:bg-emerald-700"
+                  >
+                    🎤 Start Listening
+                  </Button>
+                ) : (
+                  <Button
+                    onClick={stopMeetingListening}
+                    variant="destructive"
+                    className="flex-1"
+                  >
+                    ⏹️ Stop Listening
+                  </Button>
+                )}
+              </div>
+            )}
+
+            {/* Speech Error Display */}
+            {speechError && (
+              <div className="rounded-lg bg-red-100 p-3 text-sm text- red-800 dark:bg-red-900 dark:text-red-200">
+                {speechError}
+              </div>
+            )}
+
+            {/* Transcript Display - Using same component as /meet page */}
+            {isCameraActive && (
+              <div className="rounded-lg bg-gray-800 p-4 min-h-[200px] max-h-[400px] flex flex-col">
+                <div className="mb-2 flex items-center justify-between">
+                  <h3 className="text-lg font-semibold text-cyan-400">Live Transcript</h3>
+                  {isListening && (
+                    <span className="text-xs text-emerald-400 animate-pulse">
+                      ● Recording
+                    </span>
+                  )}
+                </div>
+                <LiveTranscript
+                  history={transcriptHistory}
+                  live={liveTranscript}
+                  status={speechStatus}
+                />
+              </div>
+            )}
+
             {/* Status and statistics */}
             {isCameraActive && modelsLoaded && (
               <div className="space-y-2 rounded-lg bg-gray-100 p-4 text-sm dark:bg-gray-800">
@@ -480,9 +545,10 @@ export default function CameraPage() {
 
         <div className="max-w-2xl text-center text-sm text-gray-600 dark:text-gray-400">
           <p>
-            This page uses real-time face recognition. The system will detect
-            faces, recognize known people, and track unknown faces for later
-            identification.
+            This page uses real-time face recognition and speech-to-text. The system will detect
+            faces, recognize known people, track unknown faces for later identification, and
+            transcribe audio. Agent recommendations will appear when specialized help is detected
+            in the conversation.
           </p>
           {!modelsLoaded && !isModelsLoading && (
             <p className="mt-2 text-red-600">
@@ -516,6 +582,9 @@ export default function CameraPage() {
           }
         />
       )}
+
+      {/* Agent Recommender - appears as floating panel when agents are found */}
+      <AgentRecommender transcript={fullTranscript} />
     </div>
   );
 }

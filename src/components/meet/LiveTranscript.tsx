@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { MeetingStatus } from '~/types/meeting';
 
 interface LiveTranscriptProps {
@@ -9,10 +9,22 @@ interface LiveTranscriptProps {
 
 export const LiveTranscript: React.FC<LiveTranscriptProps> = ({ history, live, status }) => {
   const endOfTranscriptRef = useRef<HTMLDivElement>(null);
+  const [displayedLive, setDisplayedLive] = useState('');
+
+  // Debounce live transcript updates to reduce flickering
+  useEffect(() => {
+    // Only show live transcript if it's at least 3 characters
+    // This prevents single character flickers
+    if (live.length >= 3) {
+      setDisplayedLive(live);
+    } else if (live.length === 0) {
+      setDisplayedLive('');
+    }
+  }, [live]);
 
   useEffect(() => {
     endOfTranscriptRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [history, live]);
+  }, [history, displayedLive]);
 
   const renderStatusMessage = () => {
     if (history.length > 0 || live) return null;
@@ -40,7 +52,7 @@ export const LiveTranscript: React.FC<LiveTranscriptProps> = ({ history, live, s
       {history.map((text, index) => (
         <p key={index} className="mb-4 opacity-80">{text}</p>
       ))}
-      {live && <p className="text-cyan-300">{live}<span className="animate-pulse">|</span></p>}
+      {displayedLive && <p className="text-cyan-300">{displayedLive}<span className="animate-pulse">|</span></p>}
       <div className="text-center text-gray-500 italic mt-4">
         {renderStatusMessage()}
       </div>

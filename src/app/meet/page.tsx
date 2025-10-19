@@ -7,6 +7,7 @@ import { InsightsPanel } from '~/components/meet/InsightsPanel';
 import { ParticipantsPanel } from '~/components/meet/ParticipantsPanel';
 import { useMeetingAssistant } from '~/hooks/useMeetingAssistant';
 import { LogoIcon } from '~/components/meet/IconComponents';
+import { AgentRecommender } from '~/components/AgentRecommender';
 
 export default function MeetPage() {
   const {
@@ -53,6 +54,11 @@ export default function MeetPage() {
           <ParticipantsPanel notes={participantNotes} />
         </aside>
       </main>
+
+      {/* Agent Recommender - appears as floating panel when agents are found */}
+      <AgentRecommender 
+        transcript={transcriptHistory.join(' ') + ' ' + liveTranscript}
+      />
     </div>
   );
 }
