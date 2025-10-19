@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import Peer, { type MediaConnection } from "peerjs";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { toast } from "sonner";
-import { Users, Settings } from "lucide-react";
+import { Users, Settings, Share2, Copy } from "lucide-react";
 import {
   loadFaceDetectionModels,
   drawPersonInfoCards,
@@ -89,6 +90,17 @@ export default function CameraPage() {
   // Combined transcript for agent recommendations
   const fullTranscript = transcriptHistory.join(" ") + " " + liveTranscript;
 
+  // P2P Video Meeting state
+  const [peer, setPeer] = useState<Peer | null>(null);
+  const [myPeerId, setMyPeerId] = useState<string>("");
+  const [remotePeerId, setRemotePeerId] = useState<string>("");
+  const [peerConnectionState, setPeerConnectionState] =
+    useState<string>("disconnected");
+  const [call, setCall] = useState<MediaConnection | null>(null);
+  const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+  const [isInCall, setIsInCall] = useState(false);
+  const remoteVideoRef = useRef<HTMLVideoElement>(null);
+
   // Initialize database and load models on mount
   useEffect(() => {
     async function initializeSystem() {
@@ -118,6 +130,87 @@ export default function CameraPage() {
 
     void initializeSystem();
   }, []);
+
+  // Initialize PeerJS for video calling
+  useEffect(() => {
+    // Generate a random peer ID or use existing one from URL
+    const urlParams = new URLSearchParams(window.location.search);
+    const urlPeerId = urlParams.get("id");
+    const peerId =
+      urlPeerId ?? `user-${Math.random().toString(36).substring(2, 9)}`;
+
+    const newPeer = new Peer(peerId, {
+      host: "0.peerjs.com",
+      port: 443,
+      path: "/",
+      secure: true,
+    });
+
+    newPeer.on("open", (id) => {
+      setMyPeerId(id);
+      setPeerConnectionState("ready");
+      console.log("[P2P] My peer ID is: " + id);
+
+      // Update URL with peer ID
+      window.history.replaceState({}, "", `?id=${id}`);
+    });
+
+    newPeer.on("error", (err) => {
+      console.error("[P2P] PeerJS error:", err);
+      setPeerConnectionState("error");
+      toast.error("P2P connection error");
+    });
+
+    // Handle incoming calls
+    newPeer.on("call", (incomingCall) => {
+      console.log("[P2P] Receiving call...");
+
+      if (!stream) {
+        toast.error("Camera not ready to receive calls");
+        incomingCall.close();
+        return;
+      }
+
+      // Auto-answer with current camera stream
+      incomingCall.answer(stream);
+      setCall(incomingCall);
+      setIsInCall(true);
+      setPeerConnectionState("connecting");
+      toast.success("Incoming call - connecting...");
+
+      // Listen for remote stream
+      incomingCall.on("stream", (remoteStream) => {
+        console.log("[P2P] Received remote stream");
+        setRemoteStream(remoteStream);
+        if (remoteVideoRef.current) {
+          remoteVideoRef.current.srcObject = remoteStream;
+        }
+        setPeerConnectionState("connected");
+        toast.success("Call connected!");
+      });
+
+      incomingCall.on("close", () => {
+        console.log("[P2P] Call closed");
+        setPeerConnectionState("ready");
+        setRemoteStream(null);
+        setIsInCall(false);
+        setCall(null);
+        toast.info("Call ended");
+      });
+
+      incomingCall.on("error", (err) => {
+        console.error("[P2P] Call error:", err);
+        setPeerConnectionState("error");
+        toast.error("Call failed");
+      });
+    });
+
+    setPeer(newPeer);
+
+    return () => {
+      newPeer.destroy();
+    };
+  }, [stream]);
 
   // Update canvas size to match video
   useEffect(() => {
@@ -471,6 +564,83 @@ export default function CameraPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modelsLoaded]);
 
+  // P2P helper functions
+  const copyPeerId = () => {
+    void navigator.clipboard.writeText(myPeerId);
+    toast.success("Peer ID copied to clipboard!");
+  };
+
+  const shareLink = () => {
+    const link = `${window.location.origin}/camera?id=${myPeerId}`;
+    void navigator.clipboard.writeText(link);
+    toast.success("Link copied! Share it with someone to video call.");
+  };
+
+  const callPeer = async () => {
+    if (!peer || !remotePeerId) {
+      toast.error("Please enter a peer ID to call");
+      return;
+    }
+
+    if (!stream) {
+      toast.error("Camera must be active to make calls");
+      return;
+    }
+
+    setPeerConnectionState("connecting");
+    toast.info("Calling...");
+
+    try {
+      const outgoingCall = peer.call(remotePeerId, stream);
+      setCall(outgoingCall);
+      setIsInCall(true);
+
+      outgoingCall.on("stream", (remoteStream) => {
+        console.log("[P2P] Received remote stream");
+        setRemoteStream(remoteStream);
+        if (remoteVideoRef.current) {
+          remoteVideoRef.current.srcObject = remoteStream;
+        }
+        setPeerConnectionState("connected");
+        toast.success("Call connected!");
+      });
+
+      outgoingCall.on("close", () => {
+        console.log("[P2P] Call closed");
+        setPeerConnectionState("ready");
+        setRemoteStream(null);
+        setIsInCall(false);
+        setCall(null);
+        toast.info("Call ended");
+      });
+
+      outgoingCall.on("error", (err) => {
+        console.error("[P2P] Call error:", err);
+        setPeerConnectionState("error");
+        setIsInCall(false);
+        setCall(null);
+        toast.error(`Call failed: ${err.type}. Check the peer ID.`);
+      });
+    } catch (error) {
+      console.error("[P2P] Error calling peer:", error);
+      setPeerConnectionState("ready");
+      setIsInCall(false);
+      toast.error("Failed to initiate call");
+    }
+  };
+
+  const endCall = () => {
+    if (call) {
+      call.close();
+      setCall(null);
+    }
+    setRemoteStream(null);
+    setIsInCall(false);
+    setPeerConnectionState("ready");
+    setRemotePeerId("");
+    toast.info("Call ended");
+  };
+
   const stats = getRecognitionStats(recognitionResults);
 
   return (
@@ -492,6 +662,104 @@ export default function CameraPage() {
           </div>
         </div>
 
+        {/* P2P Video Meeting Info */}
+        {myPeerId && (
+          <Card className="w-full max-w-4xl p-4">
+            <div className="flex flex-col gap-4">
+              <div className="flex items-center justify-between">
+                <div className="flex-1">
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Your Video Call ID:
+                    </p>
+                    <span
+                      className={`text-xs ${
+                        peerConnectionState === "connected"
+                          ? "text-green-600 dark:text-green-400"
+                          : peerConnectionState === "connecting"
+                            ? "text-yellow-600 dark:text-yellow-400"
+                            : peerConnectionState === "ready"
+                              ? "text-green-600 dark:text-green-400"
+                              : "text-gray-500"
+                      }`}
+                    >
+                      {peerConnectionState === "connected"
+                        ? "● In Call"
+                        : peerConnectionState === "connecting"
+                          ? "○ Connecting..."
+                          : peerConnectionState === "ready"
+                            ? "● Ready"
+                            : "○ Not Ready"}
+                    </span>
+                  </div>
+                  <code className="font-mono text-lg text-cyan-600 dark:text-cyan-400">
+                    {myPeerId}
+                  </code>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    onClick={copyPeerId}
+                    size="sm"
+                    variant="outline"
+                    className="gap-2"
+                  >
+                    <Copy className="h-4 w-4" />
+                    Copy ID
+                  </Button>
+                  <Button
+                    onClick={shareLink}
+                    size="sm"
+                    className="gap-2 bg-purple-600 hover:bg-purple-700"
+                  >
+                    <Share2 className="h-4 w-4" />
+                    Share Link
+                  </Button>
+                </div>
+              </div>
+
+              {/* Call controls */}
+              {!isInCall ? (
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={remotePeerId}
+                    onChange={(e) => setRemotePeerId(e.target.value)}
+                    placeholder="Enter peer ID to call (e.g., user-abc1234)"
+                    className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        void callPeer();
+                      }
+                    }}
+                  />
+                  <Button
+                    onClick={() => void callPeer()}
+                    disabled={!remotePeerId || !isCameraActive}
+                    className="bg-green-600 hover:bg-green-700"
+                  >
+                    📞 Call
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between rounded-md bg-green-100 p-3 dark:bg-green-900">
+                  <span className="text-sm font-medium text-green-800 dark:text-green-200">
+                    Call Active
+                  </span>
+                  <Button onClick={endCall} size="sm" variant="destructive">
+                    📵 End Call
+                  </Button>
+                </div>
+              )}
+
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                {!isInCall
+                  ? "Share your ID or link, or enter someone's ID to call them directly."
+                  : "You are currently in a video call. The remote video will appear below."}
+              </p>
+            </div>
+          </Card>
+        )}
+
         <Card className="w-full max-w-4xl p-6">
           <div className="flex flex-col gap-4">
             {/* Loading indicator */}
@@ -508,32 +776,60 @@ export default function CameraPage() {
               </div>
             )}
 
-            {/* Camera and overlay container */}
-            <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-gray-900">
-              <video
-                ref={videoRef}
-                autoPlay
-                playsInline
-                muted
-                className="h-full w-full object-cover"
-              />
-              {settings.showOverlay && (
-                <canvas
-                  ref={canvasRef}
-                  className="absolute top-0 left-0 h-full w-full"
+            {/* Video Grid - Camera and Remote */}
+            <div
+              className={`grid gap-4 ${isInCall && remoteStream ? "md:grid-cols-2" : "grid-cols-1"}`}
+            >
+              {/* Camera and overlay container */}
+              <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-gray-900">
+                <video
+                  ref={videoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  className="h-full w-full object-cover"
                 />
-              )}
-              {!isCameraActive &&
-                !error &&
-                (isCameraStarting || isModelsLoading) && (
-                  <div className="absolute inset-0 flex items-center justify-center text-white">
-                    <p>
-                      {isModelsLoading
-                        ? "Loading models..."
-                        : "Loading camera..."}
-                    </p>
-                  </div>
+                {settings.showOverlay && (
+                  <canvas
+                    ref={canvasRef}
+                    className="absolute top-0 left-0 h-full w-full"
+                  />
                 )}
+                {!isCameraActive &&
+                  !error &&
+                  (isCameraStarting || isModelsLoading) && (
+                    <div className="absolute inset-0 flex items-center justify-center text-white">
+                      <p>
+                        {isModelsLoading
+                          ? "Loading models..."
+                          : "Loading camera..."}
+                      </p>
+                    </div>
+                  )}
+                <div className="absolute bottom-2 left-2 rounded-md bg-black/50 px-2 py-1 text-xs text-white">
+                  You
+                </div>
+              </div>
+
+              {/* Remote Video */}
+              {isInCall && (
+                <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-gray-900">
+                  <video
+                    ref={remoteVideoRef}
+                    autoPlay
+                    playsInline
+                    className="h-full w-full object-cover"
+                  />
+                  {!remoteStream && (
+                    <div className="absolute inset-0 flex items-center justify-center text-white">
+                      <p>Waiting for remote stream...</p>
+                    </div>
+                  )}
+                  <div className="absolute bottom-2 left-2 rounded-md bg-black/50 px-2 py-1 text-xs text-white">
+                    Remote
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Controls */}
