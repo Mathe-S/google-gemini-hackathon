@@ -113,7 +113,7 @@ const loggingMiddleware = t.middleware(async ({ next, path, type, ctx }) => {
           console.log("[Input hidden - sensitive endpoint]");
         }
       } catch {
-        console.log(String(ctx.rawBody));
+        console.log(JSON.stringify(ctx.rawBody));
       }
     }
     console.log("=".repeat(80));

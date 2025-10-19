@@ -6,6 +6,7 @@ import {
   formatDailyNotePath,
   formatDailyNoteName,
   formatMediaPath,
+  formatVoiceTranscription,
   type TelegramUpdate,
 } from "~/lib/telegram-utils";
 import {
@@ -16,6 +17,7 @@ import {
 } from "~/server/services/note-service";
 import { downloadTelegramFile } from "~/lib/telegram-api";
 import { uploadFile, generateUniqueFilename } from "~/lib/google-cloud-storage";
+import { transcribeAudioWithRetry } from "~/lib/gemini-transcription";
 import mime from "mime-types";
 
 // Zod schemas for Telegram webhook validation
@@ -321,7 +323,7 @@ async function handlePhotoMessage(telegramId: bigint, message: { photo?: unknown
 }
 
 /**
- * Handle voice messages - upload to GCS and create note
+ * Handle voice messages - upload to GCS, transcribe, and create note
  */
 async function handleVoiceMessage(telegramId: bigint, message: { voice?: { duration: number; mime_type: string; file_id: string }; date: number }) {
   const fileInfo = getTelegramFileInfo(message as never);
@@ -339,11 +341,54 @@ async function handleVoiceMessage(telegramId: bigint, message: { voice?: { durat
   const filename = generateUniqueFilename(fileInfo.fileName ?? "voice.ogg", telegramId);
   const contentType = fileInfo.mimeType ?? "audio/ogg";
 
+  // Upload audio to GCS
   const storageUrl = await uploadFile(buffer, filename, folder, contentType);
   if (!storageUrl) {
     throw new Error("Failed to upload voice to Google Cloud Storage");
   }
 
+  // Transcribe the audio using Gemini AI
+  let transcription: string | null = null;
+  let transcriptionStatus: "success" | "failed" | "skipped" = "skipped";
+  let transcriptionError: string | null = null;
+
+  try {
+    console.log(`Attempting to transcribe voice message (${message.voice?.duration}s, ${contentType})...`);
+    transcription = await transcribeAudioWithRetry(buffer, contentType);
+    transcriptionStatus = "success";
+    console.log(`Transcription successful: ${transcription.length} characters`);
+
+    // Append transcription to daily note
+    const dailyNotePath = formatDailyNotePath(messageDate);
+    const dailyNoteName = formatDailyNoteName(messageDate);
+    const dailyNote = await getOrCreateDailyNote(telegramId, dailyNotePath, dailyNoteName);
+
+    if (dailyNote) {
+      const formattedTranscription = formatVoiceTranscription(
+        transcription,
+        message.voice?.duration ?? 0,
+        storageUrl,
+        messageDate
+      );
+
+      await appendToDailyNote(
+        dailyNote.id,
+        formattedTranscription,
+        dailyNote.content,
+        messageDate
+      );
+      console.log(`Transcription appended to daily note: ${dailyNote.id}`);
+    } else {
+      console.warn("Failed to get or create daily note for transcription");
+    }
+  } catch (error) {
+    transcriptionStatus = "failed";
+    transcriptionError = error instanceof Error ? error.message : "Unknown error";
+    console.error("Failed to transcribe voice message:", error);
+    // Continue to create media note even if transcription fails
+  }
+
+  // Create media note with transcription metadata
   const path = folder;
   const noteId = await createMediaNote(
     telegramId,
@@ -356,6 +401,10 @@ async function handleVoiceMessage(telegramId: bigint, message: { voice?: { durat
       fileSize: fileInfo.fileSize,
       mimeType: contentType,
       duration: message.voice?.duration,
+      transcription: transcription ?? undefined,
+      transcriptionStatus,
+      transcriptionError: transcriptionError ?? undefined,
+      transcriptionTimestamp: transcriptionStatus === "success" ? new Date().toISOString() : undefined,
     },
   );
 
@@ -368,6 +417,8 @@ async function handleVoiceMessage(telegramId: bigint, message: { voice?: { durat
     type: "voice",
     noteId,
     storageUrl,
+    transcription,
+    transcriptionStatus,
   };
 }
 
