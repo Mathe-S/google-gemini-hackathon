@@ -49,15 +49,17 @@ export function AgentRecommender({
       }
     };
     void checkService();
-    const interval = setInterval(checkService, 30000);
+    const interval = setInterval(() => void checkService(), 30000);
     return () => clearInterval(interval);
   }, [apiUrl]);
 
   const analyzeTranscript = useCallback(
-    async (text: string, force: boolean = false) => {
+    async (text: string, force = false) => {
       // Check minimum length
       if (!text || text.length < minTranscriptLength) {
-        console.log(`[AgentRecommender] Transcript too short (${text.length} chars, need ${minTranscriptLength})`);
+        console.log(
+          `[AgentRecommender] Transcript too short (${text.length} chars, need ${minTranscriptLength})`,
+        );
         return;
       }
 
@@ -76,7 +78,9 @@ export function AgentRecommender({
       // Throttle requests (don't analyze more than once every 3 seconds)
       const now = Date.now();
       if (!force && now - lastAnalysisTimeRef.current < 3000) {
-        console.log("[AgentRecommender] Throttling, too soon since last analysis");
+        console.log(
+          "[AgentRecommender] Throttling, too soon since last analysis",
+        );
         return;
       }
 
@@ -86,7 +90,9 @@ export function AgentRecommender({
       setError(null);
 
       try {
-        console.log(`[AgentRecommender] Analyzing transcript (${text.length} chars, ${textDiff} new)`);
+        console.log(
+          `[AgentRecommender] Analyzing transcript (${text.length} chars, ${textDiff} new)`,
+        );
         const response = await fetch(`${apiUrl}/api/analyze`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -98,16 +104,22 @@ export function AgentRecommender({
 
         if (!response.ok) {
           const errorText = await response.text();
-          console.error(`[AgentRecommender] API error ${response.status}:`, errorText);
-          throw new Error(`API error: ${response.status} - ${errorText.substring(0, 100)}`);
+          console.error(
+            `[AgentRecommender] API error ${response.status}:`,
+            errorText,
+          );
+          throw new Error(
+            `API error: ${response.status} - ${errorText.substring(0, 100)}`,
+          );
         }
 
-        const data: AgentRecommendation = await response.json();
+        const data = (await response.json()) as AgentRecommendation;
         console.log("[AgentRecommender] Received recommendation:", data);
         setRecommendation(data);
         setServiceAvailable(true);
       } catch (err) {
-        const errorMsg = err instanceof Error ? err.message : "Failed to get recommendations";
+        const errorMsg =
+          err instanceof Error ? err.message : "Failed to get recommendations";
         setError(errorMsg);
         setServiceAvailable(false);
         console.error("[AgentRecommender] Error:", err);
@@ -134,7 +146,7 @@ export function AgentRecommender({
   // Also analyze when transcript changes significantly
   useEffect(() => {
     if (!serviceAvailable || !transcript) return;
-    
+
     // Skip if transcript hasn't changed enough
     if (transcript === lastTranscriptRef.current) return;
 
@@ -144,18 +156,18 @@ export function AgentRecommender({
     }, 3000);
 
     return () => clearTimeout(timeoutId);
-  }, [transcript, serviceAvailable]); // Removed analyzeTranscript from deps to prevent infinite loop
+  }, [transcript, serviceAvailable, analyzeTranscript]);
 
   // Show error if there's one
   if (error && !serviceAvailable) {
     return (
-      <div className="fixed right-4 top-20 z-50 w-80 rounded-lg border border-red-500/30 bg-gradient-to-br from-red-900/90 to-slate-900/90 p-4 shadow-2xl backdrop-blur-sm">
+      <div className="fixed top-20 right-4 z-50 w-80 rounded-lg border border-red-500/30 bg-gradient-to-br from-red-900/90 to-slate-900/90 p-4 shadow-2xl backdrop-blur-sm">
         <div className="flex items-center gap-2">
           <span className="text-2xl">❌</span>
           <div>
             <h3 className="font-bold text-red-300">Agent Service Error</h3>
-            <p className="text-xs text-slate-300 mt-1">{error}</p>
-            <p className="text-xs text-slate-400 mt-2">
+            <p className="mt-1 text-xs text-slate-300">{error}</p>
+            <p className="mt-2 text-xs text-slate-400">
               Check Python service logs for details
             </p>
           </div>
@@ -167,13 +179,16 @@ export function AgentRecommender({
   // Service not available warning
   if (!serviceAvailable) {
     return (
-      <div className="fixed right-4 top-20 z-50 w-80 rounded-lg border border-amber-500/30 bg-gradient-to-br from-amber-900/90 to-slate-900/90 p-4 shadow-2xl backdrop-blur-sm">
+      <div className="fixed top-20 right-4 z-50 w-80 rounded-lg border border-amber-500/30 bg-gradient-to-br from-amber-900/90 to-slate-900/90 p-4 shadow-2xl backdrop-blur-sm">
         <div className="flex items-center gap-2">
           <span className="text-2xl">⚠️</span>
           <div>
             <h3 className="font-bold text-amber-300">Agent Service Offline</h3>
             <p className="text-xs text-slate-300">
-              Start Python service: <code className="text-amber-200">cd agent_recommender && python main.py</code>
+              Start Python service:{" "}
+              <code className="text-amber-200">
+                cd agent_recommender && python main.py
+              </code>
             </p>
           </div>
         </div>
@@ -184,12 +199,16 @@ export function AgentRecommender({
   // Show loading indicator when analyzing
   if (isLoading && !recommendation) {
     return (
-      <div className="fixed right-4 top-20 z-50 w-80 rounded-lg border border-blue-500/30 bg-gradient-to-br from-blue-900/90 to-slate-900/90 p-4 shadow-2xl backdrop-blur-sm">
+      <div className="fixed top-20 right-4 z-50 w-80 rounded-lg border border-blue-500/30 bg-gradient-to-br from-blue-900/90 to-slate-900/90 p-4 shadow-2xl backdrop-blur-sm">
         <div className="flex items-center gap-3">
           <div className="h-6 w-6 animate-spin rounded-full border-2 border-blue-500 border-t-transparent" />
           <div>
-            <h3 className="font-bold text-blue-300">Analyzing Conversation...</h3>
-            <p className="text-xs text-slate-300">Looking for relevant agents</p>
+            <h3 className="font-bold text-blue-300">
+              Analyzing Conversation...
+            </h3>
+            <p className="text-xs text-slate-300">
+              Looking for relevant agents
+            </p>
           </div>
         </div>
       </div>
@@ -204,7 +223,7 @@ export function AgentRecommender({
   }
 
   return (
-    <div className="fixed right-4 top-20 z-50 w-80 rounded-lg border border-emerald-500/30 bg-gradient-to-br from-emerald-900/90 to-slate-900/90 p-4 shadow-2xl backdrop-blur-sm">
+    <div className="fixed top-20 right-4 z-50 w-80 rounded-lg border border-emerald-500/30 bg-gradient-to-br from-emerald-900/90 to-slate-900/90 p-4 shadow-2xl backdrop-blur-sm">
       <div className="mb-3 flex items-center justify-between">
         <h3 className="text-lg font-bold text-emerald-300">
           🤖 Recommended Agents

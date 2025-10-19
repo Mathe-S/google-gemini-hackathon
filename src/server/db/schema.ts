@@ -2,16 +2,7 @@
 // https://orm.drizzle.team/docs/sql-schema-declaration
 
 import { sql } from "drizzle-orm";
-import {
-  index,
-  pgTableCreator,
-  varchar,
-  timestamp,
-  text,
-  bigint,
-  integer,
-  jsonb,
-} from "drizzle-orm/pg-core";
+import { index, pgTableCreator } from "drizzle-orm/pg-core";
 
 /**
  * This is an example of how to use the multi-project schema feature of Drizzle ORM. Use the same
@@ -38,7 +29,10 @@ export const users = createTable(
       .notNull(),
     updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
   }),
-  (t) => [index("email_idx").on(t.email), index("telegram_id_idx").on(t.telegramId)],
+  (t) => [
+    index("email_idx").on(t.email),
+    index("telegram_id_idx").on(t.telegramId),
+  ],
 );
 
 export const posts = createTable(

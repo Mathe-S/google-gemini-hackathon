@@ -1,11 +1,11 @@
 /**
  * Example React component for integrating Agent Recommendations into video meeting UI
- * 
+ *
  * This can be added to your LiveKit video call page to display agent recommendations
  * in real-time as the conversation progresses.
  */
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from "react";
 
 interface Agent {
   name: string;
@@ -36,78 +36,86 @@ interface AgentRecommenderProps {
 export function AgentRecommender({
   transcript,
   useWebSocket = false,
-  apiUrl = 'http://localhost:8001',
-  pollInterval = 10000
+  apiUrl = "http://localhost:8001",
+  pollInterval = 10000,
 }: AgentRecommenderProps) {
-  const [recommendation, setRecommendation] = useState<AgentRecommendation | null>(null);
+  const [recommendation, setRecommendation] =
+    useState<AgentRecommendation | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
-  const lastTranscriptRef = useRef<string>('');
+  const lastTranscriptRef = useRef<string>("");
 
   // Analyze transcript via REST API
-  const analyzeTranscript = useCallback(async (text: string) => {
-    if (!text || text.length < 20) return; // Skip very short text
-    if (text === lastTranscriptRef.current) return; // Skip if unchanged
-    
-    lastTranscriptRef.current = text;
-    setIsLoading(true);
-    setError(null);
+  const analyzeTranscript = useCallback(
+    async (text: string) => {
+      if (!text || text.length < 20) return; // Skip very short text
+      if (text === lastTranscriptRef.current) return; // Skip if unchanged
 
-    try {
-      const response = await fetch(`${apiUrl}/api/analyze`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          text: text,
-          max_agents: 3
-        })
-      });
+      lastTranscriptRef.current = text;
+      setIsLoading(true);
+      setError(null);
 
-      if (!response.ok) {
-        throw new Error(`API error: ${response.status}`);
+      try {
+        const response = await fetch(`${apiUrl}/api/analyze`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text: text,
+            max_agents: 3,
+          }),
+        });
+
+        if (!response.ok) {
+          throw new Error(`API error: ${response.status}`);
+        }
+
+        const data: AgentRecommendation = await response.json();
+        setRecommendation(data);
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "Failed to get recommendations",
+        );
+        console.error("Agent recommender error:", err);
+      } finally {
+        setIsLoading(false);
       }
-
-      const data: AgentRecommendation = await response.json();
-      setRecommendation(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to get recommendations');
-      console.error('Agent recommender error:', err);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [apiUrl]);
+    },
+    [apiUrl],
+  );
 
   // WebSocket connection for real-time updates
   useEffect(() => {
     if (!useWebSocket) return;
 
-    const ws = new WebSocket(`${apiUrl.replace('http', 'ws')}/ws/transcription`);
+    const ws = new WebSocket(
+      `${apiUrl.replace("http", "ws")}/ws/transcription`,
+    );
     wsRef.current = ws;
 
     ws.onopen = () => {
-      console.log('Agent recommender WebSocket connected');
+      console.log("Agent recommender WebSocket connected");
     };
 
     ws.onmessage = (event) => {
       const message = JSON.parse(event.data);
-      
-      if (message.type === 'recommendation') {
+
+      if (message.type === "recommendation") {
         setRecommendation(message.data);
         setIsLoading(false);
-      } else if (message.type === 'error') {
+      } else if (message.type === "error") {
         setError(message.message);
         setIsLoading(false);
       }
     };
 
     ws.onerror = (err) => {
-      console.error('WebSocket error:', err);
-      setError('WebSocket connection failed');
+      console.error("WebSocket error:", err);
+      setError("WebSocket connection failed");
     };
 
     ws.onclose = () => {
-      console.log('Agent recommender WebSocket disconnected');
+      console.log("Agent recommender WebSocket disconnected");
     };
 
     return () => {
@@ -119,14 +127,16 @@ export function AgentRecommender({
   useEffect(() => {
     if (!useWebSocket || !wsRef.current || !transcript) return;
     if (transcript === lastTranscriptRef.current) return;
-    
+
     lastTranscriptRef.current = transcript;
-    
+
     if (wsRef.current.readyState === WebSocket.OPEN) {
-      wsRef.current.send(JSON.stringify({
-        text: transcript,
-        is_final: true
-      }));
+      wsRef.current.send(
+        JSON.stringify({
+          text: transcript,
+          is_final: true,
+        }),
+      );
       setIsLoading(true);
     }
   }, [transcript, useWebSocket]);
@@ -145,12 +155,15 @@ export function AgentRecommender({
   }, [transcript, useWebSocket, pollInterval, analyzeTranscript]);
 
   // Don't render if no agents needed
-  if (!recommendation?.agents_needed || recommendation.recommended_agents.length === 0) {
+  if (
+    !recommendation?.agents_needed ||
+    recommendation.recommended_agents.length === 0
+  ) {
     return null;
   }
 
   return (
-    <div className="fixed right-4 top-20 z-50 w-80 rounded-lg border border-emerald-500/30 bg-gradient-to-br from-emerald-900/90 to-slate-900/90 p-4 shadow-2xl backdrop-blur-sm">
+    <div className="fixed top-20 right-4 z-50 w-80 rounded-lg border border-emerald-500/30 bg-gradient-to-br from-emerald-900/90 to-slate-900/90 p-4 shadow-2xl backdrop-blur-sm">
       {/* Header */}
       <div className="mb-3 flex items-center justify-between">
         <h3 className="text-lg font-bold text-emerald-300">
@@ -163,7 +176,8 @@ export function AgentRecommender({
 
       {/* Topic detected */}
       <p className="mb-3 text-xs text-slate-300">
-        <span className="font-semibold">Detected need:</span> {recommendation.topic_detected}
+        <span className="font-semibold">Detected need:</span>{" "}
+        {recommendation.topic_detected}
       </p>
 
       {/* Error message */}
@@ -188,9 +202,9 @@ export function AgentRecommender({
                 </span>
               )}
             </div>
-            
+
             <p className="mb-2 text-xs text-slate-300">{agent.description}</p>
-            
+
             <div className="rounded bg-emerald-500/10 p-2 text-xs text-emerald-300">
               <span className="font-semibold">Why:</span> {agent.relevance}
             </div>
@@ -223,25 +237,25 @@ export function AgentRecommender({
 
 /**
  * Usage Example in your video call page:
- * 
+ *
  * import { AgentRecommender } from './AgentRecommender';
- * 
+ *
  * function VideoCallPage() {
  *   const [transcript, setTranscript] = useState('');
- *   
+ *
  *   // Update transcript from your STT/captions
  *   useEffect(() => {
  *     // Your transcription logic here
  *     // setTranscript(newTranscript);
  *   }, []);
- *   
+ *
  *   return (
  *     <div>
  *       <LiveKitRoom>
- *         {/* Your video tiles */}
+ *         // Your video tiles here
  *       </LiveKitRoom>
- *       
- *       <AgentRecommender 
+ *
+ *       <AgentRecommender
  *         transcript={transcript}
  *         useWebSocket={true}
  *         apiUrl="http://localhost:8001"
