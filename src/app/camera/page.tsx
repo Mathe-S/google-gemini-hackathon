@@ -10,7 +10,6 @@ import { Card } from "~/components/ui/card";
 import { Button } from "~/components/ui/button";
 import { loadFaceDetectionModels } from "~/lib/face-detection";
 import { initDatabase, getDatabaseStats } from "~/lib/face-database";
-import { UnknownPersonNotification } from "~/components/unknown-person-notification";
 import { useNotificationQueue } from "~/hooks/use-notification-queue";
 import { SettingsPanel } from "~/components/settings-panel";
 import {
@@ -21,7 +20,6 @@ import {
 } from "~/lib/settings";
 import { useMeetingAssistant } from "~/hooks/useMeetingAssistant";
 import { RightSidebar } from "~/components/camera/RightSidebar";
-import { MeetingIntelligenceSidebar } from "~/components/camera/MeetingIntelligenceSidebar";
 import { useMeetingState } from "~/hooks/useMeetingState";
 import { useMeetingTranscripts } from "~/hooks/useMeetingTranscripts";
 import { useMeetingLifecycle } from "~/hooks/useMeetingLifecycle";
@@ -34,8 +32,8 @@ import {
   filterDetectedPeople,
 } from "~/lib/meeting-helpers";
 import { Mic, MicOff } from "lucide-react";
-import { CameraHeader } from "~/components/camera/CameraHeader";
 import { P2PConnectionCard } from "~/components/camera/P2PConnectionCard";
+import { useCameraHeader } from "~/components/camera-header-provider";
 import { VideoDisplay } from "~/components/camera/VideoDisplay";
 import { CameraControls } from "~/components/camera/CameraControls";
 import { SpeechControls } from "~/components/camera/SpeechControls";
@@ -58,6 +56,9 @@ export default function CameraPage() {
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const remoteCanvasRef = useRef<HTMLCanvasElement>(null);
   const remoteAudioRef = useRef<HTMLAudioElement>(null);
+
+  // Camera header context
+  const { setData: setCameraHeaderData } = useCameraHeader();
 
   // Models and database state
   const [isModelsLoading, setIsModelsLoading] = useState(false);
@@ -210,7 +211,7 @@ export default function CameraPage() {
   });
 
   // Prepare participants for sidebar
-  const sidebarParticipants = meetingParticipants.map(p => ({
+  const sidebarParticipants = meetingParticipants.map((p) => ({
     id: p.name,
     name: p.name,
     photoUrl: undefined, // Could be enhanced with actual photos from face recognition
@@ -357,14 +358,14 @@ export default function CameraPage() {
         await unknownPersonHandler.handleSubmitName(
           name,
           notification,
-          notificationQueue.removeFromQueue
+          notificationQueue.removeFromQueue,
         );
-        
+
         // Add to meeting attendance if in a call
         if (peerConnection.isInCall && meeting.meetingId) {
           meetingAttendance.addPersonToMeeting(name, personId);
         }
-        
+
         toast.success(`${name} added to face recognition!`);
       } catch (error) {
         console.error("Error naming person:", error);
@@ -411,18 +412,55 @@ export default function CameraPage() {
     ).length,
   };
 
+  // Update camera header data for the layout
+  useEffect(() => {
+    setCameraHeaderData({
+      dbStats,
+      onSettingsClick: () => setShowSettings(true),
+      isInCall: peerConnection.isInCall,
+      actionItems: actionItemExtraction.result?.actionItems || [],
+      decisions: actionItemExtraction.result?.decisions || [],
+      isProcessing: actionItemExtraction.isExtracting,
+      onExportText: () =>
+        meetingIntelligence.exportAsText(
+          actionItemExtraction.result?.actionItems || [],
+          actionItemExtraction.result?.decisions || [],
+          meeting.meetingId,
+          sidebarParticipants,
+        ),
+      onEmailSummary: () =>
+        meetingIntelligence.emailSummary(
+          actionItemExtraction.result?.actionItems || [],
+          actionItemExtraction.result?.decisions || [],
+          meeting.meetingId,
+          sidebarParticipants,
+        ),
+      onCopySummary: () =>
+        void meetingIntelligence.copySummaryToClipboard(
+          actionItemExtraction.result?.actionItems || [],
+          actionItemExtraction.result?.decisions || [],
+          meeting.meetingId,
+          sidebarParticipants,
+        ),
+    });
+
+    // Clean up when component unmounts
+    return () => {
+      setCameraHeaderData(null);
+    };
+  }, [
+    dbStats,
+    peerConnection.isInCall,
+    actionItemExtraction.result,
+    actionItemExtraction.isExtracting,
+    meeting.meetingId,
+    sidebarParticipants,
+    setCameraHeaderData,
+    meetingIntelligence,
+  ]);
+
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-gray-50">
-      {/* Header */}
-      <div className="border-b border-gray-200 bg-white p-4">
-        <div className="mx-auto flex max-w-7xl items-center justify-between">
-          <CameraHeader
-            dbStats={dbStats}
-            onSettingsClick={() => setShowSettings(true)}
-          />
-        </div>
-      </div>
-
       {/* Connection Card */}
       <div className="border-b border-gray-200 bg-white p-4">
         <div className="mx-auto max-w-7xl">
@@ -587,42 +625,6 @@ export default function CameraPage() {
       {/* Hidden audio element for remote audio */}
       <audio ref={remoteAudioRef} autoPlay playsInline />
 
-      {/* Meeting Intelligence Sidebar - Real-time action items */}
-      {peerConnection.isInCall && (
-        <MeetingIntelligenceSidebar
-          actionItems={actionItemExtraction.result?.actionItems || []}
-          decisions={actionItemExtraction.result?.decisions || []}
-          participants={sidebarParticipants}
-          isProcessing={actionItemExtraction.isExtracting}
-          isCollapsed={meetingIntelligence.isCollapsed}
-          onToggleCollapse={meetingIntelligence.toggleCollapse}
-          onExport={() =>
-            meetingIntelligence.exportAsText(
-              actionItemExtraction.result?.actionItems || [],
-              actionItemExtraction.result?.decisions || [],
-              meeting.meetingId,
-              sidebarParticipants
-            )
-          }
-          onEmail={() =>
-            meetingIntelligence.emailSummary(
-              actionItemExtraction.result?.actionItems || [],
-              actionItemExtraction.result?.decisions || [],
-              meeting.meetingId,
-              sidebarParticipants
-            )
-          }
-          onCopy={() =>
-            void meetingIntelligence.copySummaryToClipboard(
-              actionItemExtraction.result?.actionItems || [],
-              actionItemExtraction.result?.decisions || [],
-              meeting.meetingId,
-              sidebarParticipants
-            )
-          }
-        />
-      )}
-
       {/* Settings Panel */}
       {showSettings && (
         <SettingsPanel
@@ -654,8 +656,15 @@ export default function CameraPage() {
           meeting.reset();
         }}
         meetingId={meeting.meetingId}
-        participants={[peerConnection.myPeerId, peerConnection.remotePeerId].filter(Boolean)}
-        durationSeconds={meeting.callStartTime ? Math.floor((Date.now() - meeting.callStartTime) / 1000) : 0}
+        participants={[
+          peerConnection.myPeerId,
+          peerConnection.remotePeerId,
+        ].filter(Boolean)}
+        durationSeconds={
+          meeting.callStartTime
+            ? Math.floor((Date.now() - meeting.callStartTime) / 1000)
+            : 0
+        }
         actionItems={actionItemExtraction.result?.actionItems || []}
         decisions={actionItemExtraction.result?.decisions || []}
         onExportText={() => {
@@ -663,7 +672,7 @@ export default function CameraPage() {
             actionItemExtraction.result?.actionItems || [],
             actionItemExtraction.result?.decisions || [],
             meeting.meetingId,
-            sidebarParticipants
+            sidebarParticipants,
           );
         }}
         onExportEmail={() => {
@@ -671,7 +680,7 @@ export default function CameraPage() {
             actionItemExtraction.result?.actionItems || [],
             actionItemExtraction.result?.decisions || [],
             meeting.meetingId,
-            sidebarParticipants
+            sidebarParticipants,
           );
         }}
         onCopy={() =>
@@ -679,7 +688,7 @@ export default function CameraPage() {
             actionItemExtraction.result?.actionItems || [],
             actionItemExtraction.result?.decisions || [],
             meeting.meetingId,
-            sidebarParticipants
+            sidebarParticipants,
           )
         }
       />

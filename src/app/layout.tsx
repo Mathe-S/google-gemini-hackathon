@@ -2,19 +2,13 @@ import "~/styles/globals.css";
 
 import { type Metadata } from "next";
 import { Geist } from "next/font/google";
-import {
-  ClerkProvider,
-  SignInButton,
-  SignUpButton,
-  SignedIn,
-  SignedOut,
-  UserButton,
-} from "@clerk/nextjs";
+import { ClerkProvider } from "@clerk/nextjs";
 
 import { TRPCReactProvider } from "~/trpc/react";
 import { Toaster } from "~/components/ui/sonner";
 import { UserSyncProvider } from "~/components/user-sync-provider";
-import Link from "next/link";
+import { CameraHeaderProvider } from "~/components/camera-header-provider";
+import { DynamicHeader } from "~/components/dynamic-header";
 
 export const metadata: Metadata = {
   title: "Team | Google Gemini Hackathon 2",
@@ -35,22 +29,17 @@ export default function RootLayout({
     <ClerkProvider>
       <html lang="en" className={`${geist.variable}`}>
         <body>
-          <header className="border-b">
-            <div className="container mx-auto flex items-center justify-between px-4 py-3">
-              <Link href="/">Home</Link>
-              <div className="flex items-center gap-4">
-                <SignedOut>
-                  <SignInButton mode="modal" />
-                  <SignUpButton mode="modal" />
-                </SignedOut>
-                <SignedIn>
-                  <UserButton />
-                </SignedIn>
-              </div>
-            </div>
-          </header>
           <TRPCReactProvider>
-            <UserSyncProvider>{children}</UserSyncProvider>
+            <UserSyncProvider>
+              <CameraHeaderProvider>
+                <header className="border-b border-gray-200 bg-white">
+                  <div className="container mx-auto px-4 py-3">
+                    <DynamicHeader />
+                  </div>
+                </header>
+                {children}
+              </CameraHeaderProvider>
+            </UserSyncProvider>
           </TRPCReactProvider>
           <Toaster position="top-right" />
         </body>
